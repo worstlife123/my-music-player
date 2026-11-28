@@ -335,7 +335,8 @@ def application_icon():
             buf.open(QIODevice.OpenModeFlag.WriteOnly)
             if pixmap.save(buf, "PNG"):
                 frames.append((side, bytes(buf.data())))
-        _sync_aurora_ico(frames)
+        if sys.platform == "win32":
+            _sync_aurora_ico(frames)
         if icon.isNull() or icon.pixmap(32, 32).isNull():
             path = Path(__file__).resolve().parent / "assets" / "aurora.ico"
             if path.is_file():

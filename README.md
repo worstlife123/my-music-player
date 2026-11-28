@@ -3,6 +3,25 @@
 Плеер для YouTube Music и SoundCloud с общей библиотекой лайков,
 персональным My Supermix, очередью и компактным окном поверх других программ.
 
+## Запуск на Linux
+
+Для Linux x86-64 с glibc понадобятся Python 3.13, `uv` и `npm`.
+Из корня репозитория выполни:
+
+```bash
+bash tools/setup_linux.sh
+source .build-venv/bin/activate
+python player.py
+```
+
+Для запуска окна нужен графический сеанс. Если Qt не может загрузить плагин
+`xcb`, проверь системные библиотеки Qt. На Debian для `xcb` нужны в том числе
+`libxcb-cursor0` и `libxkbcommon-x11-0`.
+
+В том же Python-окружении можно проверить запуск и декодирование локального WAV
+без экрана командой `python player.py --smoke-test`. Полный набор проверок
+запускается командой `python -m unittest discover -s tests -v`.
+
 ## Скачать для Windows
 
 - [Релизы с готовым EXE](https://github.com/worstlife123/my-music-player/releases).
