@@ -11,7 +11,7 @@ import threading
 import time
 import unittest
 import weakref
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 import wave
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -2494,6 +2494,11 @@ class PlayerChanges(unittest.TestCase):
                     self.assertEqual(selected[0]['format_id'], '251')
                     selected = list(selector({'formats': formats[:1], 'has_merged_format': False, 'incomplete_formats': False}))
                     self.assertEqual(selected[0]['format_id'], format_id)
+                    if source == 'soundcloud':
+                        preview = dict(formats[0], format_id='http_mp3_preview', ext='mp3')
+                        selected = list(selector({'formats': [preview], 'has_merged_format': False,
+                                                  'incomplete_formats': False}))
+                        self.assertEqual(selected, [])
 
     def test_network_recovery_seek_event_alone_cannot_commit_playback(self):
         w = self.w
@@ -2550,6 +2555,26 @@ class PlayerChanges(unittest.TestCase):
             advance.assert_not_called()
             self.assertEqual(w.supermix_session['anchor'], 'previous-song')
             self.assertFalse(w._finish_transition_pending)
+
+    def test_fully_buffered_short_proxy_response_still_recovers_the_track(self):
+        w = self.w
+        track = self.remote_playback_fixture()
+        track['duration'] = 10
+        w._last_progress_position = 4800
+        entry = m.BufferedStreamEntry('https://example.invalid/audio', total_size=1)
+        entry._store_block(0, b'x')
+        self.assertTrue(entry.is_complete())
+
+        with patch.object(w.player, 'source', return_value=m.QUrl('http://127.0.0.1:8000/stream/test.m4a')), \
+             patch.object(w.player, 'duration', return_value=5000), \
+             patch.object(m.LocalStreamProxy, 'instance') as proxy, \
+             patch.object(w, 'start_stream_extraction') as extract, \
+             patch.object(w, 'handle_track_finished') as advance:
+            proxy.return_value.get_entry_by_url.return_value = entry
+            w.on_slot_status(w.active_slot, m.QMediaPlayer.MediaStatus.EndOfMedia)
+            extract.assert_called_once_with(track)
+            self.assertEqual(w._network_recovery['position'], 4800)
+            advance.assert_not_called()
 
     def test_normal_end_still_advances_and_local_playback_never_recovers(self):
         self.start(self.local_track('normal-end'))
@@ -3059,6 +3084,47 @@ class NativeSupermix(unittest.TestCase):
 
 
 class StreamBuffer(unittest.TestCase):
+    def test_http_stream_reads_past_the_cache_capacity(self):
+        from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+        block_size = m.BufferedStreamEntry.BLOCK_SIZE
+        max_blocks = 4
+        start = block_size * max_blocks
+        tail = b'a' * block_size + b'last block'
+        total = start + len(tail)
+        ranges = []
+
+        class Handler(BaseHTTPRequestHandler):
+            def log_message(self, *_args):
+                pass
+
+            def do_GET(self):
+                ranges.append(self.headers['Range'])
+                self.send_response(206)
+                self.send_header('Content-Range', f'bytes {start}-{total - 1}/{total}')
+                self.send_header('Content-Length', str(len(tail)))
+                self.end_headers()
+                self.wfile.write(tail)
+
+        with ThreadingHTTPServer(('127.0.0.1', 0), Handler) as server:
+            thread = threading.Thread(target=server.serve_forever, daemon=True)
+            thread.start()
+            entry = m.BufferedStreamEntry(f'http://127.0.0.1:{server.server_port}/stream', total_size=total)
+            entry.MAX_CACHED_BLOCKS = max_blocks
+            for index in range(max_blocks):
+                entry._store_block(index, b'p' * block_size)
+            try:
+                first = entry._stream_span_into_blocks(max_blocks, num_blocks_to_read=2)
+                self.assertEqual(first, tail[:block_size])
+                with patch.object(entry, 'start'):
+                    self.assertEqual(entry.read_at(start + block_size, block_size), b'last block')
+                self.assertEqual(ranges, [f'bytes={start}-{total - 1}'])
+                self.assertLessEqual(len(entry.blocks), max_blocks)
+            finally:
+                entry.close()
+                server.shutdown()
+                thread.join(timeout=3)
+
     def test_closed_proxy_stream_drops_audio_and_ignores_late_downloads(self):
         from types import SimpleNamespace
 
@@ -3079,6 +3145,35 @@ class StreamBuffer(unittest.TestCase):
         self.assertFalse(entry.hls_buffer)
         self.assertEqual(entry.read_at(0, 16), b'')
         self.assertIsNone(entry._thread)
+
+    def test_soundcloud_fast_path_skips_previews_and_changes_format_on_recovery(self):
+        transcodings = [
+            {'url': 'https://example.invalid/preview', 'preset': 'mp3', 'snipped': True,
+             'format': {'protocol': 'progressive'}},
+            {'url': 'https://example.invalid/full-progressive', 'preset': 'mp3',
+             'format': {'protocol': 'progressive'}},
+            {'url': 'https://example.invalid/full-hls', 'preset': 'mp3',
+             'format': {'protocol': 'hls'}},
+        ]
+        track = {'source': 'soundcloud', 'url': 'https://soundcloud.com/artist/song',
+                 'duration': 200, 'transcodings': transcodings}
+        for avoid, protocol in (('', 'progressive'), ('sc_progressive_mp3', 'hls')):
+            with self.subTest(protocol=protocol):
+                worker = m.StreamWorker(track, avoid_format_id=avoid)
+                with patch.object(worker, 'get_soundcloud_client_id', return_value='fixture'), \
+                     patch.object(worker, '_get_soundcloud_session') as session, \
+                     patch.object(m.LocalStreamProxy, 'instance') as proxy:
+                    session.return_value.get.return_value.status_code = 200
+                    session.return_value.get.return_value.json.return_value = {'url': 'https://example.invalid/audio'}
+                    entry = Mock()
+                    proxy_url = 'http://127.0.0.1:9000/stream/test.mp3'
+                    proxy.return_value.register_stream.return_value = (proxy_url, entry)
+                    entry.canonical_url.return_value = proxy_url
+                    resolved = worker._resolve_fast_soundcloud_stream()
+                    self.assertEqual(resolved['format_id'], f'sc_{protocol}_mp3')
+                    session.return_value.get.assert_called_once()
+                    self.assertEqual(session.return_value.get.call_args.args[0],
+                                     f'https://example.invalid/full-{protocol}?client_id=fixture')
 
 
 class HttpsVerification(unittest.TestCase):

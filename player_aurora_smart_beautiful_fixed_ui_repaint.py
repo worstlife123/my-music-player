@@ -3843,6 +3843,7 @@ class BufferedStreamEntry:
     BLOCK_SIZE = 64 * 1024
     STREAM_CHUNK_BYTES = 512 * 1024
     READAHEAD_BLOCKS = 64
+    # This bounds the number of retained blocks, independent of their offsets.
     MAX_CACHED_BLOCKS = 1024
     MAX_HLS_BYTES = 50 * 1024 * 1024
 
@@ -4189,7 +4190,7 @@ class BufferedStreamEntry:
                                     raw_chunk = raw_chunk[rem_skip:]
                                     skipped = start_byte
                                 buf.extend(raw_chunk)
-                                while len(buf) >= self.BLOCK_SIZE and cur_idx < self.MAX_CACHED_BLOCKS:
+                                while len(buf) >= self.BLOCK_SIZE:
                                     piece = bytes(buf[:self.BLOCK_SIZE])
                                     del buf[:self.BLOCK_SIZE]
                                     self._store_block(cur_idx, piece)
@@ -4202,7 +4203,7 @@ class BufferedStreamEntry:
                                 if reached_span_limit:
                                     break
 
-                            if buf and not self.closed and not reached_span_limit and cur_idx < self.MAX_CACHED_BLOCKS:
+                            if buf and not self.closed and not reached_span_limit:
                                 is_final_block = (
                                     (self.total_size is not None and self.total_size > 0 and (cur_idx * self.BLOCK_SIZE + len(buf)) >= self.total_size)
                                     or (self.total_size is None and status == 200 and cur_start_block == 0 and not content_range and "range=" not in target_url)
@@ -5089,6 +5090,7 @@ class StreamWorker(QThread):
             f for f in (info.get("formats") or [])
             if isinstance(f, dict) and f.get("url") and f.get("url") != stream_url
             and f.get("acodec") not in (None, "none")
+            and not (self.track.get("source") == "soundcloud" and str(f.get("format_id") or "").endswith("_preview"))
         ]
         pure_audio = [
             f for f in raw_formats
@@ -5398,25 +5400,22 @@ class StreamWorker(QThread):
             if not transcodings or not isinstance(transcodings, list):
                 return None
 
-            chosen_tc = None
+            candidates = []
             for tc in transcodings:
-                if not isinstance(tc, dict):
+                if not isinstance(tc, dict) or not tc.get("url") or tc.get("snipped"):
+                    continue
+                if "/preview/" in urlsplit(tc["url"]).path:
                     continue
                 fmt = tc.get("format") or {}
                 proto = str(fmt.get("protocol") or "").lower()
-                if "progressive" in proto or "http" in proto:
-                    chosen_tc = tc
-                    break
-            if not chosen_tc:
-                for tc in transcodings:
-                    if isinstance(tc, dict) and tc.get("url"):
-                        fmt = tc.get("format") or {}
-                        proto = str(fmt.get("protocol") or "").lower()
-                        if "encrypted" not in proto and "drm" not in proto:
-                            chosen_tc = tc
-                            break
-            if not chosen_tc or not chosen_tc.get("url"):
+                if "encrypted" in proto or "drm" in proto:
+                    continue
+                format_id = f"sc_{proto}_{tc.get('preset') or 'audio'}"
+                rank = (format_id == self.avoid_format_id, "progressive" not in proto and "http" not in proto)
+                candidates.append((rank, tc, format_id))
+            if not candidates:
                 return None
+            _, chosen_tc, format_id = min(candidates, key=lambda item: item[0])
 
             media_auth_url = chosen_tc["url"]
             delim = "&" if "?" in media_auth_url else "?"
@@ -5428,6 +5427,8 @@ class StreamWorker(QThread):
             m_data = m_resp.json()
             stream_url = m_data.get("url") if isinstance(m_data, dict) else None
             if not stream_url or not str(stream_url).startswith(("https://", "http://")):
+                return None
+            if re.search(r"/(?:preview|playlist)/0/30/|/preview/", urlsplit(stream_url).path):
                 return None
 
             ext = "mp3" if "mp3" in str(chosen_tc.get("preset") or "").lower() else "m4a"
@@ -5451,7 +5452,7 @@ class StreamWorker(QThread):
                     "playback_url": canonical_url,
                     "title": track_title,
                     "duration": track_duration,
-                    "format_id": str(chosen_tc.get("preset") or "sc_api"),
+                    "format_id": format_id,
                     "protocol": proto,
                     "remote_host": remote_host,
                 }
@@ -5521,6 +5522,8 @@ class StreamWorker(QThread):
             )
         )
         selector = format_options.get(self.audio_quality, format_options["auto"])
+        if self.track.get("source") == "soundcloud":
+            selector = "/".join(part + "[format_id!$=_preview]" for part in selector.split("/"))
         if re.fullmatch(r"[A-Za-z0-9_.-]{1,64}", self.avoid_format_id):
             alternate = "/".join(part + f'[format_id!="{self.avoid_format_id}"]' for part in selector.split("/"))
             selector = alternate + "/" + selector
@@ -19900,20 +19903,7 @@ class MusicPlayer(QMainWindow):
     def _ended_early(self):
         duration = self.playback_duration_ms()
         position = self._last_progress_position
-        if duration <= 0 or position <= 0:
-            return False
-        qt_dur = self.player.duration()
-        if qt_dur > 0 and abs(qt_dur - duration) <= 4500 and qt_dur - position <= 1200:
-            return False
-        try:
-            src_url = self.player.source().toString()
-            if src_url.startswith("http://127.0.0.1:") and "/stream/" in src_url:
-                entry = LocalStreamProxy.instance().get_entry_by_url(src_url)
-                if entry is not None and entry.is_complete() and not entry.failed:
-                    return False
-        except Exception:
-            pass
-        return duration - position > 3000
+        return self._remote_playback() and 0 < position < duration - 3000
 
     def check_playback_health(self):
         """Recover a frozen network stream; pauses and user selections are exempt."""
