@@ -1,4 +1,4 @@
-# Aurora Music Player
+#
 
 Плеер для YouTube Music и SoundCloud с общей библиотекой лайков,
 персональным My Supermix, очередью и компактным окном поверх других программ.
