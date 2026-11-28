@@ -2690,12 +2690,91 @@ class PlayerChanges(unittest.TestCase):
             self.assertIsNotNone(w.requested_track)
         self.assertEqual(sum('Ошибка Qt слота' in line for line in logs.output), 1)
 
+    def test_releasing_broken_proxy_preserves_a_token_still_used_by_the_other_slot(self):
+        w = self.w
+        proxy = m.LocalStreamProxy()
+        entry = m.BufferedStreamEntry('https://example.invalid/audio')
+        entry._store_block(0, b'cached audio')
+        proxy._streams['same-token'] = entry
+        active, idle = w.active_slot, w.idle_slot()
+        with patch.object(m.LocalStreamProxy, 'instance', return_value=proxy), \
+             patch.object(w.players[active], 'source',
+                          return_value=m.QUrl('http://127.0.0.1:9000/stream/same-token.m4a')), \
+             patch.object(w.players[idle], 'source',
+                          return_value=m.QUrl('http://127.0.0.1:9000/stream/same-token.mp4')) as idle_source:
+            w.release_media_slot(idle)
+            self.assertFalse(entry.closed)
+            idle_source.return_value = m.QUrl()
+            w.release_media_slot(active)
+        self.assertTrue(entry.closed)
+        self.assertFalse(entry.blocks)
+        self.assertIsNone(proxy.get_entry('same-token'))
+
+    def test_youtube_recovery_plays_downloaded_file_after_the_fresh_link_fails(self):
+        w = self.w
+        track = self.remote_playback_fixture()
+        track['duration'] = 10
+        session = w.supermix_session
+        cached_audio = m.QUrl.fromLocalFile(self.local_track('recovery-full-download')['url'])
+        with patch.object(m.StreamWorker, '_extract', side_effect=RuntimeError('fresh link unavailable')) as extract, \
+             patch.object(m.StreamWorker, '_download_stream_via_ytdlp', autospec=True,
+                          return_value=(cached_audio.toString(), {'title': 'Full audio', 'duration': 10})) as download, \
+             patch.object(w, 'handle_track_finished') as advance:
+            self.assertTrue(w.recover_current_stream('interrupted YouTube track'))
+            wait_for(lambda: w.requested_track is None and w.player.source() == cached_audio)
+            self.assertGreater(w.player.position(), 2600)
+            self.assertEqual(w.current_track['queue_id'], track['queue_id'])
+            self.assertIs(w.supermix_session, session)
+            self.assertEqual(session['anchor'], 'previous-song')
+            self.assertIsNone(w._network_recovery)
+            extract.assert_called_once()
+            download.assert_called_once()
+            self.assertTrue(download.call_args.args[0].download_to_resume)
+            advance.assert_not_called()
+
+    def test_incomplete_youtube_download_is_not_reused_after_recovery(self):
+        w = self.w
+        track = self.remote_playback_fixture()
+        with patch.object(w, 'start_stream_extraction') as extract:
+            w.recover_current_stream('interrupted stream')
+            w.stream_error(track['url'], 'fresh link unavailable')
+            media_url = m.QUrl.fromLocalFile(self.local_track('incomplete-download')['url'])
+            slot = w.idle_slot()
+            w.pending_slot = slot
+            w.pending_media_url = media_url
+            w.save_stream(track['url'], media_url.toString(), 'Incomplete')
+            with patch.object(w.players[slot], 'source', return_value=media_url), \
+                 patch.object(w.players[slot], 'duration', return_value=2000), \
+                 patch.object(w.players[slot], 'setPosition') as seek:
+                w._apply_recovery_seek(slot)
+                seek.assert_not_called()
+            self.assertIsNone(w.get_cached_stream(track['url']))
+            self.assertIsNone(w.requested_track)
+            self.assertEqual(w._last_progress_position, 2600)
+            self.assertEqual(extract.call_count, 2)
+
+    def test_repeated_youtube_interruption_uses_file_after_retry_budget_resets(self):
+        w = self.w
+        track = self.remote_playback_fixture()
+        track['duration'] = 120
+        w._network_recovery_attempts = 1
+        w._recovery_committed_position = 2600
+        w.on_slot_position(w.active_slot, 30000)
+        self.assertEqual(w._network_recovery_attempts, 0)
+        with patch.object(w, 'start_stream_extraction') as extract:
+            self.assertTrue(w.recover_current_stream('stream interrupted again'))
+            extract.assert_called_once_with(track)
+            self.assertEqual(w._network_recovery['position'], 30000)
+            self.assertTrue(w._network_recovery['download_to_resume'])
+
     def test_failed_recovery_checkpoint_and_manual_play_keep_interrupted_position(self):
         w = self.w
         track = self.remote_playback_fixture()
         with patch.object(w, 'start_stream_extraction'):
             w.recover_current_stream('disconnect')
             w.stream_error(track['url'], 'network unavailable')
+            self.assertTrue(w._network_recovery['download_to_resume'])
+            w.stream_error(track['url'], 'download unavailable')
         w.save_playback_checkpoint()
         checkpoint = json.loads(w.settings.value('playback_checkpoint_json'))
         self.assertEqual(checkpoint['position'], 2600)
@@ -2853,11 +2932,14 @@ class PlayerChanges(unittest.TestCase):
         with patch.object(w, 'start_stream_extraction') as extract:
             w.recover_current_stream('test')
             w.stream_error(track['url'], 'test network failure')
+            self.assertTrue(w._network_recovery['download_to_resume'])
+            self.assertEqual(w._network_recovery['position'], 2600)
+            w.stream_error(track['url'], 'test download failure')
             w.check_playback_health()
             self.assertIsNone(w.requested_track)
             self.assertIsNone(w._network_recovery)
             self.assertFalse(w._playback_wanted)
-            extract.assert_called_once()
+            self.assertEqual(extract.call_count, 2)
 
     def test_new_track_selection_discards_pending_recovery_position(self):
         w = self.w
@@ -2887,11 +2969,15 @@ class PlayerChanges(unittest.TestCase):
             w.recover_current_stream('disconnect')
             fresh = m.QUrl.fromLocalFile(self.local_track('recovery-never-starts')['url'])
             w.stream_ready(track['url'], fresh.toString(), 'Fresh', .1)
+            wait_for(lambda: extract.call_count == 2)
+            self.assertTrue(w._network_recovery['download_to_resume'])
+            self.assertEqual(w._network_recovery['position'], 2600)
+            w.stream_ready(track['url'], fresh.toString(), 'Download', .1)
             wait_for(lambda: w.requested_track is None)
             self.assertIsNone(w._network_recovery)
             self.assertFalse(w._playback_wanted)
             self.assertFalse(w.pending_media_timer.isActive())
-            extract.assert_called_once()
+            self.assertEqual(extract.call_count, 2)
 
     def test_latest_search_selection_starts_before_cancelled_extraction_finishes(self):
         w = self.w
