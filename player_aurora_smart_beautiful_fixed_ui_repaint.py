@@ -107,6 +107,8 @@ def YoutubeDL(*args, **kwargs):
 _SMOKE_DIRECTORY = None
 APP_VERSION = "0.2.0"
 GITHUB_REPO = "worstlife123/my-music-player"
+LINUX_APPIMAGE = sys.platform == "linux" and getattr(sys, "frozen", False)
+APPIMAGE_RELEASE_URL = f"https://github.com/{GITHUB_REPO}/releases/tag/linux-appimage"
 
 
 APP_USER_MODEL_ID = "AuroraLocal.MusicPlayer"
@@ -429,6 +431,10 @@ class NativeTitleBarFilter(QObject):
 
 
 def configure_application(app):
+    if LINUX_APPIMAGE:
+        # Match the data location of the documented Linux source entry point.
+        app.setApplicationName("player.py")
+        app.setDesktopFileName("AuroraMusicPlayer")
     app.setApplicationDisplayName("")
     app.setWindowIcon(application_icon())
     if sys.platform == "win32" and not hasattr(app, "_aurora_title_bar_filter"):
@@ -10262,7 +10268,8 @@ class MusicPlayer(QMainWindow):
         if (os.environ.get("QT_QPA_PLATFORM") != "offscreen"
                 and _SMOKE_DIRECTORY is None
                 and "unittest" not in sys.modules):
-            self._startup_update_timer.start(3200)
+            if not LINUX_APPIMAGE:
+                self._startup_update_timer.start(3200)
             if self.supermix_cover_url or self.youtube_mix_covers:
                 QTimer.singleShot(250, self._update_supermix_cover)
                 QTimer.singleShot(250, self._update_youtube_mix_covers)
@@ -10469,13 +10476,19 @@ class MusicPlayer(QMainWindow):
         self.sidebar_divider.setObjectName("sidebarDivider")
         self.sidebar_divider.setFixedHeight(1)
         side_layout.addWidget(self.sidebar_divider)
-        update_button = QPushButton(f"↻ Обновить · v{APP_VERSION}", self.sidebar)
+        update_button = QPushButton(
+            "↓ Скачать AppImage" if LINUX_APPIMAGE else f"↻ Обновить · v{APP_VERSION}",
+            self.sidebar,
+        )
         self.sidebar_update_button = update_button
         update_button.setObjectName("sidebarUpdate")
         update_button.setProperty("has_update", False)
         update_button.setMinimumHeight(40)
         update_button.setCursor(Qt.CursorShape.PointingHandCursor)
-        update_button.setToolTip("Проверить наличие новой версии на GitHub и обновить приложение")
+        update_button.setToolTip(
+            "Открыть страницу сборки Aurora для Linux." if LINUX_APPIMAGE
+            else "Проверить наличие новой версии на GitHub и обновить приложение"
+        )
         update_button.clicked.connect(self.on_update_button_clicked)
         side_layout.addWidget(update_button)
         settings_button = QPushButton("Настройки", self.sidebar)
@@ -11436,15 +11449,19 @@ class MusicPlayer(QMainWindow):
         self.mini_player_action = self.options_menu.addAction("Мини-плеер поверх окон   Ctrl+M", self.show_mini_player)
         self.options_menu.addAction("Настройки…", self.open_settings)
         self.update_app_action = self.options_menu.addAction(
-            f"Проверить обновления (v{APP_VERSION})…", self.on_update_button_clicked
+            "Скачать AppImage…" if LINUX_APPIMAGE else f"Проверить обновления (v{APP_VERSION})…",
+            self.on_update_button_clicked,
         )
         self.options_menu.addAction("О программе", self.show_about)
         updates = self.options_menu.addMenu("Готовые версии на GitHub")
-        updates.addAction("Проверить и установить обновление…", self.on_update_button_clicked)
-        updates.addAction("Скачать готовый .exe (Releases)", lambda: QDesktopServices.openUrl(
-            QUrl(f"https://github.com/{GITHUB_REPO}/releases/latest")))
-        updates.addAction("Последние сборки (GitHub Actions)", lambda: QDesktopServices.openUrl(
-            QUrl(f"https://github.com/{GITHUB_REPO}/actions/workflows/windows-build.yml")))
+        if LINUX_APPIMAGE:
+            updates.addAction("Скачать AppImage…", self.on_update_button_clicked)
+        else:
+            updates.addAction("Проверить и установить обновление…", self.on_update_button_clicked)
+            updates.addAction("Скачать готовый .exe (Releases)", lambda: QDesktopServices.openUrl(
+                QUrl(f"https://github.com/{GITHUB_REPO}/releases/latest")))
+            updates.addAction("Последние сборки (GitHub Actions)", lambda: QDesktopServices.openUrl(
+                QUrl(f"https://github.com/{GITHUB_REPO}/actions/workflows/windows-build.yml")))
         updates.addAction("Все релизы", lambda: QDesktopServices.openUrl(
             QUrl(f"https://github.com/{GITHUB_REPO}/releases")))
         self.options_menu.addSeparator()
@@ -12237,6 +12254,9 @@ class MusicPlayer(QMainWindow):
             self._show_update_dialog(info)
 
     def on_update_button_clicked(self):
+        if LINUX_APPIMAGE:
+            QDesktopServices.openUrl(QUrl(APPIMAGE_RELEASE_URL))
+            return
         if self._update_installer_worker is not None and self._update_installer_worker.isRunning():
             self.show_toast("Скачивание и установка обновления уже выполняются…", 3000)
             return
@@ -20479,6 +20499,15 @@ def run_smoke_test():
     global _SMOKE_DIRECTORY
     import tempfile
     import wave
+    if LINUX_APPIMAGE:
+        from yt_dlp_ejs.yt import solver
+
+        with YoutubeDL({"quiet": True, "cachedir": False}) as downloader:
+            downloader.get_info_extractor("Youtube")
+            downloader.get_info_extractor("Soundcloud")
+        if not solver.core() or not solver.lib():
+            raise RuntimeError("Не загружены скрипты yt-dlp для YouTube")
+        subprocess.run(["deno", "--version"], check=True, timeout=10)
     with tempfile.TemporaryDirectory(prefix="aurora-smoke-") as directory:
         root = Path(directory)
         _SMOKE_DIRECTORY = root

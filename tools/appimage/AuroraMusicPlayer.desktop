@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Aurora Music Player
+GenericName=Music Player
+GenericName[ru]=Музыкальный плеер
+Exec=AuroraMusicPlayer
+Icon=AuroraMusicPlayer
+Terminal=false
+Categories=AudioVideo;Audio;Player;

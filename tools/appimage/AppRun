@@ -1,0 +1,6 @@
+#!/bin/sh
+set -eu
+
+appdir=$(dirname -- "$(readlink -f -- "$0")")
+export PATH="$appdir/usr/bin:$PATH"
+exec "$appdir/usr/lib/aurora/AuroraMusicPlayer" "$@"
