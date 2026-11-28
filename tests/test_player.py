@@ -1499,6 +1499,32 @@ class PlayerChanges(unittest.TestCase):
                 self.assertTrue(row._loading)
                 self.assertEqual(row.index_label.text(), '⏳')
 
+    def test_track_rows_only_animate_visible_indicators(self):
+        track = self.youtube_track('indicator01')
+        for compact in (False, True):
+            with self.subTest(compact=compact):
+                row = m.TrackRow(track, compact=compact, parent=self.w)
+                row.set_playing(True, animate=True)
+                row.show()
+                self.assertEqual(row._eq_timer.isActive(), compact)
+
+                row.set_loading(True)
+                self.assertTrue(row._eq_timer.isActive())
+                indicator = row.now_playing if compact else row.index_label
+                row._animate_equalizer()
+                self.assertEqual(indicator._phase, 1)
+                row.hide()
+                self.assertFalse(row._eq_timer.isActive())
+                row.show()
+                self.assertTrue(row._eq_timer.isActive())
+
+                row.set_loading(False)
+                self.assertEqual(row._eq_timer.isActive(), compact)
+                row.set_playing(True, animate=False)
+                self.assertFalse(row._eq_timer.isActive())
+                self.assertTrue(row.property('playing'))
+                row.hide()
+
     def test_virtual_library_search_and_unlike_failure_restore_the_correct_track(self):
         w = self.w
         tracks = self.large_library_fixture()
@@ -3183,6 +3209,43 @@ class YouTubeStartup(unittest.TestCase):
 
 
 class StreamBuffer(unittest.TestCase):
+    def test_readahead_waits_until_playback_advances_and_reloads_after_seek(self):
+        entry = m.BufferedStreamEntry('https://example.invalid/audio')
+        entry.BLOCK_SIZE = 16
+        entry.READAHEAD_BLOCKS = 4
+        entry.MAX_CACHED_BLOCKS = 6
+        entry.total_size = 24 * entry.BLOCK_SIZE
+        idle = threading.Event()
+        original_wait = entry._cond.wait
+
+        def observe_wait(timeout=None):
+            if timeout is None:
+                idle.set()
+            return original_wait(timeout)
+
+        def fetch(start, num_blocks_to_read, **kwargs):
+            for index in range(start, min(start + num_blocks_to_read, 24)):
+                entry._store_block(index, bytes([index]) * entry.BLOCK_SIZE)
+            return entry.blocks.get(start)
+
+        with patch.object(entry, '_stream_span_into_blocks', side_effect=fetch), \
+             patch.object(entry._cond, 'wait', side_effect=observe_wait):
+            try:
+                entry.start()
+                self.assertTrue(idle.wait(3))
+                self.assertEqual(set(entry.blocks), {0, 1, 2, 3})
+                idle.clear()
+                self.assertEqual(entry.read_at(16, 1), b'\x01')
+                self.assertTrue(idle.wait(3))
+                self.assertIn(4, entry.blocks)
+                self.assertEqual(entry.read_at(16 * 12, 1), b'\x0c')
+                self.assertEqual(entry.read_at(16, 1), b'\x01')
+                self.assertLessEqual(len(entry.blocks), entry.MAX_CACHED_BLOCKS)
+            finally:
+                entry.close()
+                entry._thread.join(timeout=3)
+                self.assertFalse(entry._thread.is_alive())
+
     def test_http_stream_reads_past_the_cache_capacity(self):
         from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -3230,20 +3293,63 @@ class StreamBuffer(unittest.TestCase):
         entry = m.BufferedStreamEntry('https://example.invalid/audio.m3u8',
                                       fragments=[{'url': 'https://example.invalid/segment'}])
         entry._store_block(0, b'cached block')
-        entry.hls_buffer.extend(b'cached segment')
+        entry._buffer_hls_segment([b'cached segment'])
+        cache_file = entry._hls_file
 
+        @contextmanager
         def finish_request(*args, **kwargs):
             entry.close()
-            return SimpleNamespace(status_code=200, content=b'late segment')
+            yield SimpleNamespace(status_code=200, iter_content=lambda **_: iter([b'late segment']))
 
         with patch.object(entry, '_get_session', return_value=SimpleNamespace(get=finish_request)):
             entry._download_hls(None)
         entry._store_block(1, b'late block')
 
         self.assertFalse(entry.blocks)
-        self.assertFalse(entry.hls_buffer)
+        self.assertIsNone(entry._hls_file)
+        self.assertEqual(entry._hls_size, 0)
+        self.assertTrue(cache_file.closed)
         self.assertEqual(entry.read_at(0, 16), b'')
         self.assertIsNone(entry._thread)
+
+    def test_segmented_audio_uses_a_seekable_disk_buffer_and_retries_incomplete_segments(self):
+        from types import SimpleNamespace
+
+        urls = [f'https://example.invalid/{index}.ogg' for index in range(2)]
+        entry = m.BufferedStreamEntry('https://example.invalid/audio.m3u8',
+                                      fragments=[{'url': url} for url in urls])
+        self.addCleanup(entry.close)
+        first = b'OggS' + b'a' * entry.BLOCK_SIZE
+        second = b'b' * entry.BLOCK_SIZE
+        requests = []
+
+        def truncated():
+            yield b'bad prefix'
+            raise OSError('connection closed')
+
+        @contextmanager
+        def fetch(url, *, stream, **kwargs):
+            self.assertTrue(stream)
+            requests.append(url)
+            if url == urls[0]:
+                chunks = iter([first[:4], first[4:]])
+            elif len(requests) == 2:
+                chunks = truncated()
+            else:
+                chunks = iter([second])
+            yield SimpleNamespace(status_code=200, iter_content=lambda **_: chunks)
+
+        with patch.object(entry, '_get_session', return_value=SimpleNamespace(get=fetch)):
+            entry._download_hls(None)
+        self.assertEqual(requests, [urls[0], urls[1], urls[1]])
+        self.assertTrue(entry.is_complete())
+        self.assertEqual(entry.total_size, len(first) + len(second))
+        self.assertEqual(os.fstat(entry._hls_file.fileno()).st_size, entry.total_size)
+        with patch.object(entry, 'start'):
+            self.assertTrue(entry.wait_for_initial_bytes())
+            self.assertEqual(entry.read_at(len(first) - 4, 8), b'aaaabbbb')
+            self.assertEqual(entry.read_at(0, 4), b'OggS')
+            self.assertEqual(entry.read_at(entry.total_size - 4, 8), b'bbbb')
 
     def test_soundcloud_fast_path_skips_previews_and_changes_format_on_recovery(self):
         transcodings = [

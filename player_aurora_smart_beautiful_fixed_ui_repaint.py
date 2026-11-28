@@ -29,6 +29,7 @@ from datetime import datetime
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from socketserver import ThreadingMixIn
+from tempfile import TemporaryFile
 from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qs, quote, quote_plus, urljoin, urlsplit, urlunsplit
 from urllib.request import HTTPSHandler, Request, build_opener
@@ -3844,7 +3845,7 @@ class BufferedStreamEntry:
     STREAM_CHUNK_BYTES = 512 * 1024
     READAHEAD_BLOCKS = 64
     # This bounds the number of retained blocks, independent of their offsets.
-    MAX_CACHED_BLOCKS = 1024
+    MAX_CACHED_BLOCKS = 96
     MAX_HLS_BYTES = 50 * 1024 * 1024
 
     def __init__(self, remote_url, headers=None, content_type="audio/mp4", protocol="https",
@@ -3873,7 +3874,8 @@ class BufferedStreamEntry:
         self._inflight = set()
         self._cursor_block = 0
         self._priority_block = None
-        self.hls_buffer = bytearray()
+        self._hls_file = None
+        self._hls_size = 0
         self.Sequential_mode = False
         self.total_size = int(total_size) if isinstance(total_size, (int, float)) and total_size > 0 else None
         self.eof = False
@@ -3927,8 +3929,8 @@ class BufferedStreamEntry:
     def detect_container_ext(self, default_ext="m4a"):
         """Определяет точный контейнер по первым байтам потока, чтобы FFmpeg выбирал верный демуксер."""
         with self._cond:
-            if self._is_hls() or self.Sequential_mode or len(self.hls_buffer) > 0:
-                head = bytes(self.hls_buffer[:16])
+            if self._is_hls() or self.Sequential_mode or self._hls_size:
+                head = self._read_hls_locked(0, 16)
             else:
                 first_blk = self.blocks.get(0, b"")
                 head = bytes(first_blk[:16])
@@ -3964,7 +3966,7 @@ class BufferedStreamEntry:
             if self.closed:
                 return False
             if self._is_hls() or self.Sequential_mode:
-                return bool(self.eof and len(self.hls_buffer) > 0 and not self.failed)
+                return bool(self.eof and self._hls_size > 0 and not self.failed)
             if self.fully_buffered:
                 return True
             if self.total_size is not None and self.total_size > 0:
@@ -3983,7 +3985,13 @@ class BufferedStreamEntry:
         with self._cond:
             self.closed = True
             self.blocks.clear()
-            self.hls_buffer.clear()
+            if self._hls_file is not None:
+                try:
+                    self._hls_file.close()
+                except OSError:
+                    pass
+                self._hls_file = None
+                self._hls_size = 0
             self._cond.notify_all()
         with self._session_lock:
             if self._session is not None:
@@ -4003,7 +4011,7 @@ class BufferedStreamEntry:
                 if cancelled is not None and cancelled():
                     return False
                 if self._is_hls() or self.Sequential_mode:
-                    if len(self.hls_buffer) >= min_bytes or (self.eof and len(self.hls_buffer) > 0):
+                    if self._hls_size >= min_bytes or (self.eof and self._hls_size > 0):
                         return True
                 else:
                     first_block = self.blocks.get(0)
@@ -4018,7 +4026,7 @@ class BufferedStreamEntry:
             if self.closed or self.failed:
                 return False
             if self._is_hls() or self.Sequential_mode:
-                return len(self.hls_buffer) > 0
+                return self._hls_size > 0
             return bool(self.blocks.get(0)) or getattr(self, "_has_initial_data", False)
 
     def _check_all_blocks_buffered_locked(self):
@@ -4335,15 +4343,12 @@ class BufferedStreamEntry:
         if self._is_hls() or self.Sequential_mode:
             deadline = time.monotonic() + 10.0
             with self._cond:
-                while len(self.hls_buffer) <= position and not self.eof and not self.failed and not self.closed:
+                while self._hls_size <= position and not self.eof and not self.failed and not self.closed:
                     rem = deadline - time.monotonic()
                     if rem <= 0:
                         break
                     self._cond.wait(timeout=min(0.15, rem))
-                if position >= len(self.hls_buffer):
-                    return b""
-                upper = min(len(self.hls_buffer), position + length)
-                return bytes(self.hls_buffer[position:upper])
+                return self._read_hls_locked(position, length)
 
         if self.total_size is not None and position >= self.total_size > 0:
             return b""
@@ -4359,8 +4364,9 @@ class BufferedStreamEntry:
                 and (block_idx - 1) not in self.blocks
                 and (block_idx - 2) not in self.blocks
             )
-            if not is_tail_probe:
+            if not is_tail_probe and self._cursor_block != block_idx:
                 self._cursor_block = block_idx
+                self._cond.notify_all()
             if block_idx in self.blocks:
                 existing = self.blocks[block_idx]
                 is_incomplete_middle = (
@@ -4413,62 +4419,38 @@ class BufferedStreamEntry:
                     self._cond.notify_all()
                 return
 
-            while not self.closed:
+            while True:
                 with self._cond:
-                    if self.fully_buffered or self.failed:
+                    if self.closed or self.fully_buffered or self.failed:
                         break
-                    if self.eof and self._check_all_blocks_buffered_locked():
-                        break
-                    cursor = self._cursor_block
                     priority = self._priority_block
                     total = self.total_size
+                    if (priority is not None and priority not in self.blocks and priority not in self._inflight
+                            and (total is None or priority * self.BLOCK_SIZE < total)):
+                        next_to_fetch = priority
+                        span_blocks = 4
+                    else:
+                        end = self._cursor_block + self.READAHEAD_BLOCKS
+                        if total is not None:
+                            end = min(end, (total + self.BLOCK_SIZE - 1) // self.BLOCK_SIZE)
+                        next_to_fetch = next(
+                            (block for block in range(self._cursor_block, end)
+                             if block not in self.blocks and block not in self._inflight),
+                            None,
+                        )
+                        if next_to_fetch is None:
+                            # Reads, completed downloads and close all wake this worker.
+                            self._cond.wait()
+                            continue
+                        span_blocks = min(16, end - next_to_fetch)
 
-                next_to_fetch = None
-                span_blocks = 16
-                if priority is not None:
-                    with self._cond:
-                        if priority not in self.blocks and priority not in self._inflight:
-                            if total is None or priority * self.BLOCK_SIZE < total:
-                                next_to_fetch = priority
-                                span_blocks = 4
-
-                if next_to_fetch is None:
-                    for candidate in range(cursor, cursor + self.READAHEAD_BLOCKS):
-                        if total is not None and candidate * self.BLOCK_SIZE >= total > 0:
-                            break
-                        with self._cond:
-                            already = candidate in self.blocks or candidate in self._inflight
-                        if not already:
-                            next_to_fetch = candidate
-                            break
-
-                if (next_to_fetch is None and total is not None
-                        and 0 < total <= self.MAX_CACHED_BLOCKS * self.BLOCK_SIZE):
-                    num_blocks = min(self.MAX_CACHED_BLOCKS, (total + self.BLOCK_SIZE - 1) // self.BLOCK_SIZE)
-                    for candidate in range(num_blocks):
-                        with self._cond:
-                            already = candidate in self.blocks or candidate in self._inflight
-                        if not already:
-                            next_to_fetch = candidate
-                            break
-
-                if next_to_fetch is not None:
-                    data = self._stream_span_into_blocks(next_to_fetch, num_blocks_to_read=span_blocks, opener=opener)
-                    if data is None and self.closed:
-                        break
-                    if data is None and self.failed:
-                        break
-                    if data is None:
-                        time.sleep(0.15)
-                else:
-                    with self._cond:
-                        if self.closed or self._check_all_blocks_buffered_locked():
-                            break
-                        self._cond.wait(timeout=0.25)
+                data = self._stream_span_into_blocks(next_to_fetch, num_blocks_to_read=span_blocks, opener=opener)
+                if data is None and not self.closed and not self.failed:
+                    time.sleep(0.15)
         except Exception as err:
             with self._cond:
                 self.last_error = str(err)
-                if 0 not in self.blocks and len(self.hls_buffer) == 0:
+                if 0 not in self.blocks and not self._hls_size:
                     self.failed = True
                     self.eof = True
                 self._cond.notify_all()
@@ -4505,6 +4487,43 @@ class BufferedStreamEntry:
         with opener.open(req, timeout=4.5) as uresp:
             return uresp.read(2 * 1024 * 1024).decode("utf-8", errors="replace")
 
+    def _read_hls_locked(self, position, length):
+        if self._hls_file is None or position >= self._hls_size:
+            return b""
+        self._hls_file.seek(position)
+        return self._hls_file.read(min(length, self._hls_size - position))
+
+    def _buffer_hls_segment(self, chunks):
+        with self._cond:
+            segment_start = self._hls_size
+        position = segment_start
+        for chunk in chunks:
+            if not chunk:
+                continue
+            with self._cond:
+                if self.closed:
+                    return False
+                if position + len(chunk) > self.MAX_HLS_BYTES:
+                    self.last_error = "Превышен предел буфера сегментированного аудио."
+                    self.failed = True
+                    self.eof = True
+                    self._cond.notify_all()
+                    return False
+                if self._hls_file is None:
+                    try:
+                        self._hls_file = TemporaryFile(dir=app_cache_directory())
+                    except OSError:
+                        self._hls_file = TemporaryFile()
+                self._hls_file.seek(position)
+                position += self._hls_file.write(chunk)
+        with self._cond:
+            if self.closed or position == segment_start:
+                return False
+            # Readers must not see bytes from a segment whose download failed.
+            self._hls_size = position
+            self._cond.notify_all()
+            return True
+
     def _download_hls(self, opener):
         try:
             segments = []
@@ -4540,28 +4559,32 @@ class BufferedStreamEntry:
             for seg_idx, seg_url in enumerate(segments):
                 if self.closed:
                     return
-                if len(self.hls_buffer) >= self.MAX_HLS_BYTES:
+                if self._hls_size >= self.MAX_HLS_BYTES:
                     raise RuntimeError("Превышен предел буфера сегментированного аудио.")
-                seg_bytes = None
+                segment_ready = False
                 max_tries = 2 if seg_idx == 0 else 4
                 for attempt in range(max_tries):
-                    if self.closed:
+                    if self.closed or self.failed:
                         break
                     try:
                         s = self._get_session(reset=(attempt >= 1), prefer_ipv4=(attempt == 1))
                         if s is not None:
-                            seg_resp = s.get(seg_url, headers=dict(self.headers), timeout=(3.0, 5.0))
-                            if seg_resp.status_code < 400 and seg_resp.content:
-                                seg_bytes = seg_resp.content
-                                break
-                            if seg_resp.status_code in (401, 403) and seg_idx == 0:
-                                break
+                            with s.get(seg_url, headers=dict(self.headers), stream=True,
+                                       timeout=(3.0, 5.0)) as seg_resp:
+                                if seg_resp.status_code < 400:
+                                    segment_ready = self._buffer_hls_segment(
+                                        seg_resp.iter_content(chunk_size=self.BLOCK_SIZE)
+                                    )
+                                elif seg_resp.status_code in (401, 403) and seg_idx == 0:
+                                    break
                         else:
                             seg_req = Request(seg_url, headers=dict(self.headers))
                             with opener.open(seg_req, timeout=4.5) as seg_uresp:
-                                seg_bytes = seg_uresp.read(4 * 1024 * 1024)
-                            if seg_bytes:
-                                break
+                                segment_ready = self._buffer_hls_segment(
+                                    iter(lambda: seg_uresp.read(self.BLOCK_SIZE), b"")
+                                )
+                        if segment_ready:
+                            break
                     except HTTPError as http_err:
                         self.last_error = f"HTTP {http_err.code}"
                         if http_err.code in (401, 403) and seg_idx == 0:
@@ -4570,21 +4593,20 @@ class BufferedStreamEntry:
                     except Exception as err:
                         self.last_error = str(err)
                         time.sleep(0.1 * (attempt + 1))
-                if not seg_bytes:
+                if not segment_ready:
                     with self._cond:
+                        if self.closed:
+                            return
                         self.failed = True
                         self.eof = True
                         self._cond.notify_all()
                     return
-                with self._cond:
-                    if self.closed:
-                        return
-                    self.hls_buffer.extend(seg_bytes)
-                    if seg_idx == 0:
-                        self.detect_container_ext()
-                    self._cond.notify_all()
+                if seg_idx == 0:
+                    self.detect_container_ext()
             with self._cond:
-                self.total_size = len(self.hls_buffer)
+                if self.closed:
+                    return
+                self.total_size = self._hls_size
                 self.fully_buffered = True
                 self.eof = True
                 self._cond.notify_all()
@@ -7545,8 +7567,11 @@ class TrackRow(QWidget):
             layout.addWidget(self.play_button)
             layout.addWidget(self.favorite_button)
 
+    def _indicator_animates(self):
+        # Only the compact badge animates playback. Regular rows animate loading.
+        return self._loading or (self.compact and self._is_current and self._is_playing)
+
     def _sync_indicator_state(self):
-        needs_timer = bool(self._loading or (self._is_current and self._is_playing))
         if self.compact:
             if hasattr(self, "now_playing"):
                 self.now_playing.setVisible(bool(self._is_current or self._loading))
@@ -7568,7 +7593,7 @@ class TrackRow(QWidget):
             )
             if hasattr(self, "thumbnail_label"):
                 self.thumbnail_label.update()
-        if needs_timer and self.isVisible():
+        if self._indicator_animates() and self.isVisible():
             if not self._eq_timer.isActive():
                 self._eq_timer.start()
         else:
@@ -7614,7 +7639,7 @@ class TrackRow(QWidget):
         self._sync_indicator_state()
 
     def _animate_equalizer(self):
-        if not (self._loading or (self._is_current and self._is_playing)):
+        if not self._indicator_animates():
             self._eq_timer.stop()
             return
         self._eq_phase = (self._eq_phase + 1) % 3600
@@ -7633,12 +7658,10 @@ class TrackRow(QWidget):
                 playing=self._is_playing,
                 phase=self._eq_phase,
             )
-            if hasattr(self, "thumbnail_label"):
-                self.thumbnail_label.update()
 
     def showEvent(self, event):
         super().showEvent(event)
-        if (self._loading or (self._is_current and self._is_playing)) and not self._eq_timer.isActive():
+        if self._indicator_animates() and not self._eq_timer.isActive():
             self._eq_timer.start()
 
     def hideEvent(self, event):
