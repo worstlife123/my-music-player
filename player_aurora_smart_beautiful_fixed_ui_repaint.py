@@ -3993,11 +3993,15 @@ class BufferedStreamEntry:
                     pass
                 self._session = None
 
-    def wait_for_initial_bytes(self, min_bytes=1024, timeout=1.8):
+    def wait_for_initial_bytes(self, min_bytes=1024, timeout=1.8, cancelled=None):
+        if cancelled is not None and cancelled():
+            return False
         self.start()
         deadline = time.monotonic() + max(0.2, float(timeout))
         with self._cond:
             while not self.closed and not self.failed:
+                if cancelled is not None and cancelled():
+                    return False
                 if self._is_hls() or self.Sequential_mode:
                     if len(self.hls_buffer) >= min_bytes or (self.eof and len(self.hls_buffer) > 0):
                         return True
@@ -4812,6 +4816,7 @@ class StreamWorker(QThread):
     metadata_ready = pyqtSignal(dict)
     failed = pyqtSignal(str)
 
+    YOUTUBE_FAST_BUDGET = 3.0
     _SOUNDCLOUD_API_SESSION = None
     _SOUNDCLOUD_API_SESSION_LOCK = threading.Lock()
     _SOUNDCLOUD_RESOLVED_TRACKS = {}
@@ -4946,30 +4951,36 @@ class StreamWorker(QThread):
                 inject_into_dict(fmt)
 
     def _extract(self, options):
+        url = self.track["url"]
+        host = QUrl(str(url or "")).host().casefold()
+        is_soundcloud = (
+            self.track.get("source") == "soundcloud"
+            or host == "soundcloud.com" or host.endswith(".soundcloud.com")
+        )
         ydl = YoutubeDL(dict(options))
+        real_downloader = type(ydl).__module__.startswith("yt_dlp")
+        soundcloud_extractor = None
         try:
-            if type(ydl).__module__.startswith("yt_dlp"):
+            if real_downloader and is_soundcloud:
                 try:
                     from yt_dlp.extractor import soundcloud as sc_mod
-                    sc_ie_cls = getattr(sc_mod, "SoundcloudIE", None)
+                    soundcloud_extractor = getattr(sc_mod, "SoundcloudIE", None)
                     cached_cid = SearchWorker._SOUNDCLOUD_CACHED_CLIENT_ID or self.get_soundcloud_client_id()
-                    if sc_ie_cls is not None and cached_cid and not getattr(sc_ie_cls, "_CLIENT_ID", None):
-                        sc_ie_cls._CLIENT_ID = cached_cid
+                    if (soundcloud_extractor is not None and cached_cid
+                            and not getattr(soundcloud_extractor, "_CLIENT_ID", None)):
+                        soundcloud_extractor._CLIENT_ID = cached_cid
                 except Exception:
                     pass
-            info = ydl.extract_info(self.track["url"], download=False)
-            if type(ydl).__module__.startswith("yt_dlp"):
+            info = ydl.extract_info(url, download=False)
+            if real_downloader:
                 try:
                     self._attach_ydl_cookies(ydl, info)
                 except Exception:
                     pass
-                try:
-                    from yt_dlp.extractor import soundcloud as sc_mod
-                    sc_ie_cls = getattr(sc_mod, "SoundcloudIE", None)
-                    if sc_ie_cls is not None and getattr(sc_ie_cls, "_CLIENT_ID", None):
-                        SearchWorker._SOUNDCLOUD_CACHED_CLIENT_ID = sc_ie_cls._CLIENT_ID
-                except Exception:
-                    pass
+            if soundcloud_extractor is not None:
+                client_id = getattr(soundcloud_extractor, "_CLIENT_ID", None)
+                if client_id:
+                    SearchWorker._SOUNDCLOUD_CACHED_CLIENT_ID = client_id
             return info
         finally:
             try:
@@ -5063,7 +5074,8 @@ class StreamWorker(QThread):
         return auth_options
 
     def _wait_for_proxy(self, entry, timeout):
-        if not entry.wait_for_initial_bytes(min_bytes=1024, timeout=timeout):
+        if not entry.wait_for_initial_bytes(min_bytes=1024, timeout=timeout,
+                                            cancelled=lambda: self._cancel_requested):
             return False
         if self.resume_position_ms > 0 and entry._is_hls():
             deadline = time.monotonic() + 15.0
@@ -5147,8 +5159,8 @@ class StreamWorker(QThread):
         return ""
 
     def _resolve_fast_youtube_stream(self):
-        """Прямой запрос к YouTube Innertube /youtubei/v1/player API (запуск за ~150–250 мс без накладных расходов yt-dlp)."""
-        if requests is None or not self._is_real_extract() or "unittest" in sys.modules:
+        """Пробует прямые ссылки YouTube с общим лимитом ожидания перед yt-dlp."""
+        if requests is None or not self._is_real_extract():
             return None
         url = str(self.track.get("url") or "")
         is_yt = (
@@ -5217,8 +5229,10 @@ class StreamWorker(QThread):
         )
 
         endpoint = "https://www.youtube.com/youtubei/v1/player?prettyPrint=false"
+        deadline = time.monotonic() + self.YOUTUBE_FAST_BUDGET
         for spec in innertube_clients:
-            if self._cancel_requested:
+            remaining = deadline - time.monotonic()
+            if self._cancel_requested or remaining < 0.2:
                 return None
             req_headers = {
                 "User-Agent": spec["ua"],
@@ -5240,7 +5254,10 @@ class StreamWorker(QThread):
                 "racyCheckOk": True,
             }
             try:
-                resp = session.post(endpoint, json=payload, headers=req_headers, timeout=(2.2, 3.2))
+                connect_timeout = min(1.0, remaining / 2)
+                read_timeout = min(1.5, remaining - connect_timeout)
+                resp = session.post(endpoint, json=payload, headers=req_headers,
+                                    timeout=(connect_timeout, read_timeout))
                 if resp.status_code != 200:
                     continue
                 data = resp.json()
@@ -5299,7 +5316,8 @@ class StreamWorker(QThread):
                 is_live = bool(details.get("isLiveContent"))
 
                 for _, _, cand in audio_candidates[:2]:
-                    if self._cancel_requested:
+                    remaining = deadline - time.monotonic()
+                    if self._cancel_requested or remaining < 0.2:
                         return None
                     stream_headers = {
                         "User-Agent": cand["ua"],
@@ -5312,7 +5330,7 @@ class StreamWorker(QThread):
                         protocol="https",
                         total_size=cand["filesize"],
                     )
-                    if self._wait_for_proxy(proxy_entry, timeout=1.6):
+                    if self._wait_for_proxy(proxy_entry, timeout=min(1.6, remaining)):
                         canonical_url = proxy_entry.canonical_url(proxy_url)
                         remote_host = QUrl(cand["url"]).host() or "googlevideo.com"
                         return {
@@ -5463,6 +5481,8 @@ class StreamWorker(QThread):
 
     def run(self):
         started = time.perf_counter()
+        if self._cancel_requested:
+            return
         if self._is_real_extract():
             fast_sc = self._resolve_fast_soundcloud_stream()
             if fast_sc and not self._cancel_requested:
@@ -5476,7 +5496,7 @@ class StreamWorker(QThread):
                 self.stream_ready.emit(fast_sc["playback_url"], fast_sc["title"], time.perf_counter() - started)
                 return
 
-            fast_yt = self._resolve_fast_youtube_stream()
+            fast_yt = self._resolve_fast_youtube_stream() if "unittest" not in sys.modules else None
             if fast_yt and not self._cancel_requested:
                 self.metadata_ready.emit({
                     "duration": fast_yt["duration"],
@@ -5488,6 +5508,8 @@ class StreamWorker(QThread):
                 self.stream_ready.emit(fast_yt["playback_url"], fast_yt["title"], time.perf_counter() - started)
                 return
 
+        if self._cancel_requested:
+            return
         format_options = {
             "auto": (
                 "bestaudio[protocol=https][format_id=140]/bestaudio[protocol=https][format_id=251]/"
@@ -5543,15 +5565,6 @@ class StreamWorker(QThread):
             "no_color": True,
             "check_formats": None,
         }
-        if self._is_real_extract() and is_yt and "unittest" not in sys.modules:
-            options["extractor_args"] = {
-                "youtube": {
-                    "player_client": ["android"],
-                    "player_skip": ["webpage", "configs", "initial_data", "js"],
-                }
-            }
-            options["youtube_include_dash_manifest"] = False
-            options["youtube_include_hls_manifest"] = False
         used_auth = False
         try:
             try:
@@ -5562,22 +5575,10 @@ class StreamWorker(QThread):
                 if self._cancel_requested:
                     return
                 auth_options = self._auth_options()
-                can_retry_default = self._is_real_extract() and is_yt and ("extractor_args" in options or self._auth_may_help(public_error))
-                if not can_retry_default and (not auth_options or not self._auth_may_help(public_error)):
+                if not auth_options or not self._auth_may_help(public_error):
                     raise
-                retry_options = dict(options)
-                if can_retry_default and not auth_options:
-                    retry_options["extractor_args"] = {
-                        "youtube": {
-                            "player_client": ["android_vr", "mweb", "web"],
-                            "player_skip": ["configs"],
-                        }
-                    }
-                else:
-                    retry_options.pop("extractor_args", None)
-                if auth_options and (self._auth_may_help(public_error) or not can_retry_default):
-                    retry_options.update(auth_options)
-                    used_auth = True
+                retry_options = {**options, **auth_options}
+                used_auth = True
                 try:
                     info = self._extract(retry_options)
                     if self._cancel_requested:
@@ -5625,30 +5626,18 @@ class StreamWorker(QThread):
                     and not str(stream_url).startswith(("https://example.invalid", "http://example.invalid", "http://127.0.0.1"))
                     and "sig=PRIVATE" not in str(stream_url)):
                 opened = self._try_open_proxy_stream(info)
-                if opened is None and is_yt and not self._cancel_requested:
-                    fallback_profiles = [
-                        {},
-                        {"extractor_args": {"youtube": {"player_client": ["mweb", "web_safari"]}}},
-                    ]
-                    if not used_auth:
-                        auth_opts = self._auth_options()
-                        if auth_opts:
-                            fallback_profiles.append(auth_opts)
-                    for prof in fallback_profiles:
-                        if self._cancel_requested or opened is not None:
-                            break
-                        prof_opts = dict(options)
-                        prof_opts.pop("extractor_args", None)
-                        prof_opts.update(prof)
+                if opened is None and is_yt and not used_auth and not self._cancel_requested:
+                    auth_options = self._auth_options()
+                    if auth_options:
                         try:
-                            alt_info = self._extract(prof_opts)
+                            alt_info = self._extract({**options, **auth_options})
                             if alt_info and not self._cancel_requested:
                                 if alt_info.get("_type") in ("playlist", "multi_video"):
                                     alt_info = next((e for e in alt_info.get("entries", []) if e), None)
                                 if isinstance(alt_info, dict):
                                     opened = self._try_open_proxy_stream(alt_info)
                         except Exception:
-                            continue
+                            pass
 
                 if opened is not None:
                     playback_url, selected_info, remote_host = opened
@@ -5662,6 +5651,8 @@ class StreamWorker(QThread):
                         service = "YouTube" if is_yt else "SoundCloud"
                         raise RuntimeError(f"Не удалось открыть аудиопоток {service}. Проверь соединение и доступ к сервису.")
 
+            if self._cancel_requested:
+                return
             self.metadata_ready.emit({"duration": duration, "is_live": bool(info.get("is_live")),
                                       "format_id": str(selected_info.get("format_id") or ""),
                                       "protocol": str(selected_info.get("protocol") or ""),
@@ -19645,7 +19636,8 @@ class MusicPlayer(QMainWindow):
         self.stream_pending_track = None
         self.stream_target = key
         self.set_status("Получаю ссылку на новый трек, предыдущий пока играет…")
-        avoid_format = self._stream_details.get(key, {}).get("format_id", "") if self._network_recovery is not None else ""
+        retrying = self.pending_refreshed or self._network_recovery is not None
+        avoid_format = self._stream_details.get(key, {}).get("format_id", "") if retrying else ""
         auth_kwargs = (
             self.youtube_auth_kwargs() if track.get("source") == "youtube"
             else (self.soundcloud_auth_kwargs() if track.get("source") == "soundcloud" else {})
@@ -19715,7 +19707,8 @@ class MusicPlayer(QMainWindow):
             self.start_pending_media(QUrl(cached["url"]), "кэш ссылки")
             return
 
-        if self.prefetch_worker is not None and self.prefetch_target == key:
+        if (self.prefetch_worker is not None and self.prefetch_target == key
+                and not self.prefetch_worker._cancel_requested):
             self.set_status("Ожидаю аудиоссылку, которая уже предзагружается…")
             return
         self.start_stream_extraction(track)
@@ -19837,7 +19830,8 @@ class MusicPlayer(QMainWindow):
             cached = self.get_cached_stream(key)
             if cached:
                 self.start_pending_media(QUrl(cached["url"]), "кэш")
-            elif self.prefetch_worker is not None and self.prefetch_target == key:
+            elif (self.prefetch_worker is not None and self.prefetch_target == key
+                  and not self.prefetch_worker._cancel_requested):
                 pass
             else:
                 self.start_stream_extraction(self.requested_track)

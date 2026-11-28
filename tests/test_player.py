@@ -1955,20 +1955,36 @@ class PlayerChanges(unittest.TestCase):
         track = self.youtube_track('retry000001')
         self.w.requested_track = track
         self.w.pending_refreshed = False
+        self.w._stream_details[track['url']] = {'format_id': '140'}
         self.w.PENDING_MEDIA_TIMEOUT_MS = 25
         slot = self.w.idle_slot()
         with patch.object(self.w.players[slot], 'setSource'), \
              patch.object(self.w.players[slot], 'play'), \
-             patch.object(self.w, 'start_stream_extraction') as extract:
+             patch.object(m, 'StreamWorker') as worker:
             self.w.start_pending_media(m.QUrl('https://example.invalid/audio'), 'test')
-            wait_for(lambda: extract.call_count == 1)
+            wait_for(lambda: worker.call_count == 1)
+            self.assertEqual(worker.call_args.args, (track, self.w))
+            self.assertEqual(worker.call_args.kwargs['avoid_format_id'], '140')
             self.assertIsNotNone(self.w.requested_track)
             self.w.start_pending_media(m.QUrl('https://example.invalid/refreshed'), 'retry')
             wait_for(lambda: self.w.requested_track is None)
-            extract.assert_called_once_with(track)
+            worker.assert_called_once()
         self.assertIs(self.w.player, old)
         self.assertEqual(old.playbackState(), m.QMediaPlayer.PlaybackState.PlayingState)
         self.assertFalse(self.w.pending_media_timer.isActive())
+
+    def test_cancelled_prefetch_does_not_block_reselecting_youtube_track(self):
+        w = self.w
+        track = self.youtube_track('prefetch001')
+        w.prefetch_worker = Mock(_cancel_requested=True)
+        w.prefetch_target = track['url']
+
+        with patch.object(w, 'start_stream_extraction') as extract:
+            w.play_track(track, -1)
+            extract.assert_called_once_with(track)
+            extract.reset_mock()
+            w.stream_finished(Mock())
+            extract.assert_called_once_with(track)
 
     def test_cancel_and_commit_disarm_media_timeout(self):
         self.start(self.local_track('commit'))
@@ -2746,6 +2762,43 @@ class PlayerChanges(unittest.TestCase):
             server.server_close()
             thread.join(timeout=3)
 
+    def test_youtube_stream_extraction_does_not_bootstrap_soundcloud(self):
+        from yt_dlp import YoutubeDL
+
+        stream = {'url': 'https://example.invalid/audio'}
+        tracks = (
+            {'source': 'youtube', 'url': 'https://www.youtube.com/watch?v=ytFixture01'},
+            {'url': 'https://music.youtube.com/watch?v=ytFixture01'},
+        )
+        for track in tracks:
+            with self.subTest(track=track):
+                worker = m.StreamWorker(track)
+                with patch.object(YoutubeDL, 'extract_info', return_value=stream) as extract, \
+                     patch.object(m.SearchWorker, '_SOUNDCLOUD_CACHED_CLIENT_ID', None), \
+                     patch.object(worker, 'get_soundcloud_client_id') as soundcloud_id, \
+                     patch.object(worker, '_attach_ydl_cookies') as attach_cookies:
+                    self.assertIs(worker._extract({'quiet': True, 'cachedir': False}), stream)
+                    extract.assert_called_once_with(track['url'], download=False)
+                    soundcloud_id.assert_not_called()
+                    attach_cookies.assert_called_once()
+
+    def test_soundcloud_stream_extraction_keeps_client_id_cache(self):
+        from yt_dlp import YoutubeDL
+        from yt_dlp.extractor.soundcloud import SoundcloudIE
+
+        track = {'url': 'https://api.soundcloud.com/tracks/12345'}
+        worker = m.StreamWorker(track)
+        stream = {'url': 'https://example.invalid/audio'}
+        client_id = 'A' * 32
+        with patch.object(YoutubeDL, 'extract_info', return_value=stream), \
+             patch.object(m.SearchWorker, '_SOUNDCLOUD_CACHED_CLIENT_ID', None), \
+             patch.object(SoundcloudIE, '_CLIENT_ID', None, create=True), \
+             patch.object(worker, 'get_soundcloud_client_id', return_value=client_id) as soundcloud_id:
+            self.assertIs(worker._extract({'quiet': True, 'cachedir': False}), stream)
+            soundcloud_id.assert_called_once_with()
+            self.assertEqual(SoundcloudIE._CLIENT_ID, client_id)
+            self.assertEqual(m.SearchWorker._SOUNDCLOUD_CACHED_CLIENT_ID, client_id)
+
     def test_soundcloud_search_and_artwork_reuse_the_stream_extractor_client_id_cache(self):
         from yt_dlp.extractor.soundcloud import SoundcloudSearchIE
         search = m.SearchWorker('cache test', 'soundcloud', 'relevance', limit=3)
@@ -3081,6 +3134,52 @@ class NativeSupermix(unittest.TestCase):
             worker.cancel()
             with self.assertRaises(TimeoutError):
                 session.request('POST', 'https://music.youtube.com/youtubei/v1/next')
+
+
+class YouTubeStartup(unittest.TestCase):
+    def test_unresponsive_direct_requests_share_a_single_budget(self):
+        worker = m.StreamWorker({'source': 'youtube', 'url': 'https://www.youtube.com/watch?v=fixture0001'})
+        clock = [100.0]
+        timeouts = []
+
+        def timeout(*args, **kwargs):
+            timeouts.append(sum(kwargs['timeout']))
+            clock[0] += timeouts[-1]
+            raise m.requests.Timeout()
+
+        with patch.object(m.time, 'monotonic', side_effect=lambda: clock[0]), \
+             patch.object(worker, '_get_youtube_session') as session:
+            session.return_value.post.side_effect = timeout
+            self.assertIsNone(worker._resolve_fast_youtube_stream())
+
+        self.assertEqual(len(timeouts), 2)
+        self.assertLessEqual(sum(timeouts), worker.YOUTUBE_FAST_BUDGET)
+
+    def test_fallback_uses_ytdlp_defaults_and_retries_with_configured_auth(self):
+        worker = m.StreamWorker({'source': 'youtube', 'url': 'https://www.youtube.com/watch?v=fixture0001'})
+        ready = QSignalSpy(worker.stream_ready)
+        info = {'url': 'https://example.invalid/audio'}
+        with patch.object(m, 'sys', Mock(wraps=m.sys, modules={})), \
+             patch.object(worker, '_is_real_extract', return_value=True), \
+             patch.object(worker, '_resolve_fast_youtube_stream', return_value=None), \
+             patch.object(worker, '_auth_options', return_value={'cookiefile': 'fixture.txt'}), \
+             patch.object(worker, '_extract', side_effect=[RuntimeError('Sign in required'), info]) as extract:
+            worker.run()
+
+        public, authenticated = [call.args[0] for call in extract.call_args_list]
+        self.assertNotIn('extractor_args', public)
+        self.assertNotIn('cookiefile', public)
+        self.assertEqual(authenticated, dict(public, cookiefile='fixture.txt'))
+        self.assertEqual(len(ready), 1)
+
+    def test_cancelled_fast_request_does_not_start_fallback(self):
+        worker = m.StreamWorker({'source': 'youtube', 'url': 'https://www.youtube.com/watch?v=fixture0001'})
+        with patch.object(m, 'sys', Mock(wraps=m.sys, modules={})), \
+             patch.object(worker, '_is_real_extract', return_value=True), \
+             patch.object(worker, '_resolve_fast_youtube_stream', side_effect=worker.cancel), \
+             patch.object(worker, '_extract') as extract:
+            worker.run()
+        extract.assert_not_called()
 
 
 class StreamBuffer(unittest.TestCase):
