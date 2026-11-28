@@ -2240,6 +2240,25 @@ class PlayerChanges(unittest.TestCase):
             self.assertIsNone(restored.requested_track)
             self.assertIsNotNone(restored._restored_playback)
 
+    def test_visualizer_sleeps_in_mini_mode_and_resumes_in_main_window(self):
+        w = self.w
+        self.start(self.local_track('visualizer'))
+        timer = w.player_bar._viz_timer
+        self.assertTrue(timer.isActive())
+        w.show_mini_player()
+        app.processEvents()
+        self.assertFalse(timer.isActive())
+        self.assertFalse(w.mini_player._viz_timer.isActive())
+        self.assertEqual(w.player.playbackState(), m.QMediaPlayer.PlaybackState.PlayingState)
+        w.player.pause()
+        w.player.play()
+        self.assertFalse(timer.isActive())
+        w.restore_from_tray()
+        app.processEvents()
+        self.assertTrue(timer.isActive())
+        w.player.pause()
+        wait_for(lambda: not timer.isActive())
+
     def test_mini_player_reuses_audio_and_closing_it_restores_main_window(self):
         self.start(self.local_track('mini-audio'))
         w = self.w
@@ -3037,6 +3056,29 @@ class NativeSupermix(unittest.TestCase):
             worker.cancel()
             with self.assertRaises(TimeoutError):
                 session.request('POST', 'https://music.youtube.com/youtubei/v1/next')
+
+
+class StreamBuffer(unittest.TestCase):
+    def test_closed_proxy_stream_drops_audio_and_ignores_late_downloads(self):
+        from types import SimpleNamespace
+
+        entry = m.BufferedStreamEntry('https://example.invalid/audio.m3u8',
+                                      fragments=[{'url': 'https://example.invalid/segment'}])
+        entry._store_block(0, b'cached block')
+        entry.hls_buffer.extend(b'cached segment')
+
+        def finish_request(*args, **kwargs):
+            entry.close()
+            return SimpleNamespace(status_code=200, content=b'late segment')
+
+        with patch.object(entry, '_get_session', return_value=SimpleNamespace(get=finish_request)):
+            entry._download_hls(None)
+        entry._store_block(1, b'late block')
+
+        self.assertFalse(entry.blocks)
+        self.assertFalse(entry.hls_buffer)
+        self.assertEqual(entry.read_at(0, 16), b'')
+        self.assertIsNone(entry._thread)
 
 
 class HttpsVerification(unittest.TestCase):

@@ -114,8 +114,8 @@ YouTube Music, SoundCloud и локальных файлов вместе. В и
 
 YouTube Music и SoundCloud запускаются напрямую через нативный `QMediaPlayer` и локальный
 многопоточный RAM-прокси (`LocalStreamProxy`) с мгновенным резолвингом ссылок:
-- **YouTube / YouTube Music**: прямое обращение к официальному YouTube Innertube Player API (`/youtubei/v1/player` с постоянным Keep-Alive соединением и клиентами `ANDROID_VR` / `ANDROID`) за ~0.15–0.3 с и автоматическим резервным переключением на прогретый `yt-dlp`.
-- **SoundCloud**: прямое обращение к SoundCloud API v2 (прогретый `client_id` + Keep-Alive сессия) с выбором прогрессивного MP3-потока без ожидания HLS-плейлистов.
+- **YouTube / YouTube Music**: прямое обращение к YouTube Innertube Player API (`/youtubei/v1/player` с Keep-Alive и клиентами `ANDROID_VR` / `ANDROID`). При необходимости плеер переключается на `yt-dlp`, который загружается по первому запросу к нему.
+- **SoundCloud**: прямое обращение к SoundCloud API v2 с кэшированием `client_id`, Keep-Alive и выбором прогрессивного MP3-потока без ожидания HLS-плейлистов.
 - **Локальный прокси-буфер**: параллельная загрузка чанков в оперативную память с мгновенной отдачей первых пакетов декодеру Qt/FFmpeg и защитой от обрывов соединения.
 
 ## Если трек обрывается без VPN

@@ -3954,6 +3954,8 @@ class BufferedStreamEntry:
 
     def is_complete(self):
         with self._cond:
+            if self.closed:
+                return False
             if self._is_hls() or self.Sequential_mode:
                 return bool(self.eof and len(self.hls_buffer) > 0 and not self.failed)
             if self.fully_buffered:
@@ -3965,7 +3967,7 @@ class BufferedStreamEntry:
 
     def start(self):
         with self._cond:
-            if self._thread is not None:
+            if self.closed or self._thread is not None:
                 return
             self._thread = threading.Thread(target=self._download_worker, daemon=True)
             self._thread.start()
@@ -3973,6 +3975,8 @@ class BufferedStreamEntry:
     def close(self):
         with self._cond:
             self.closed = True
+            self.blocks.clear()
+            self.hls_buffer.clear()
             self._cond.notify_all()
         with self._session_lock:
             if self._session is not None:
@@ -4017,6 +4021,8 @@ class BufferedStreamEntry:
 
     def _store_block(self, block_idx, data):
         with self._cond:
+            if self.closed:
+                return
             self.blocks[block_idx] = bytes(data)
             self.blocks.move_to_end(block_idx)
             if block_idx == 0:
@@ -4285,9 +4291,9 @@ class BufferedStreamEntry:
                     last_err = str(err)
                     time.sleep(0.08)
 
-            if initial_start_block in self.blocks:
-                return self.blocks[initial_start_block]
             with self._cond:
+                if initial_start_block in self.blocks:
+                    return self.blocks[initial_start_block]
                 self.last_error = last_err
                 if initial_start_block == 0 and 0 not in self.blocks:
                     self.failed = True
@@ -4311,6 +4317,8 @@ class BufferedStreamEntry:
         """Читает до length байт с позиции position, ожидая последовательную подгрузку без лишних параллельных сокетов."""
         self.start()
         with self._cond:
+            if self.closed:
+                return b""
             self.last_access = time.monotonic()
 
         if self._is_hls() or self.Sequential_mode:
@@ -4361,6 +4369,8 @@ class BufferedStreamEntry:
                 if rem <= 0:
                     break
                 self._cond.wait(timeout=min(0.08, rem))
+            if self.closed:
+                return b""
             if block_idx in self.blocks:
                 self.blocks.move_to_end(block_idx)
                 block_data = self.blocks[block_idx]
@@ -4556,6 +4566,8 @@ class BufferedStreamEntry:
                         self._cond.notify_all()
                     return
                 with self._cond:
+                    if self.closed:
+                        return
                     self.hls_buffer.extend(seg_bytes)
                     if seg_idx == 0:
                         self.detect_container_ext()
@@ -4793,9 +4805,6 @@ class StreamWorker(QThread):
     metadata_ready = pyqtSignal(dict)
     failed = pyqtSignal(str)
 
-    _SHARED_YDL = None
-    _SHARED_YDL_BASE_PARAMS = None
-    _SHARED_YDL_LOCK = threading.Lock()
     _SOUNDCLOUD_API_SESSION = None
     _SOUNDCLOUD_API_SESSION_LOCK = threading.Lock()
     _SOUNDCLOUD_RESOLVED_TRACKS = {}
@@ -4856,33 +4865,6 @@ class StreamWorker(QThread):
             except Exception:
                 pass
         return client_id
-
-    @classmethod
-    def _warmup_shared_ydl(cls):
-        """Предварительно инициализирует YoutubeDL в пуле, чтобы первый клик по треку не тратил 200+ мс на импорты."""
-        if cls._SHARED_YDL is not None:
-            return
-        opts = {
-            **yt_dlp_tls_options(),
-            "format": "bestaudio/best",
-            "quiet": True,
-            "no_warnings": True,
-            "skip_download": True,
-            "noplaylist": True,
-            "socket_timeout": 5,
-            "cachedir": None,
-            "ignoreconfig": True,
-            "no_color": True,
-            "check_formats": None,
-        }
-        with cls._SHARED_YDL_LOCK:
-            if cls._SHARED_YDL is None:
-                try:
-                    ydl = YoutubeDL(opts)
-                    cls._SHARED_YDL_BASE_PARAMS = copy.deepcopy(ydl.params)
-                    cls._SHARED_YDL = ydl
-                except Exception:
-                    pass
 
     def __init__(self, track, parent=None, cookie_file=None, cookies_from_browser=None, audio_quality="auto", avoid_format_id="", resume_position_ms=0):
         super().__init__(parent)
@@ -4957,42 +4939,8 @@ class StreamWorker(QThread):
                 inject_into_dict(fmt)
 
     def _extract(self, options):
-        can_reuse_shared = (
-            not options.get("cookiefile")
-            and not options.get("cookiesfrombrowser")
-            and "unittest" not in sys.modules
-        )
-        acquired = self._SHARED_YDL_LOCK.acquire(blocking=False) if can_reuse_shared else False
-        ydl = None
-        should_close = False
+        ydl = YoutubeDL(dict(options))
         try:
-            if acquired:
-                if self._SHARED_YDL is None:
-                    try:
-                        inst = YoutubeDL(dict(options))
-                        self.__class__._SHARED_YDL_BASE_PARAMS = copy.deepcopy(inst.params)
-                        self.__class__._SHARED_YDL = inst
-                    except Exception:
-                        pass
-                if self._SHARED_YDL is not None and self._SHARED_YDL_BASE_PARAMS is not None:
-                    ydl = self._SHARED_YDL
-                    merged = copy.deepcopy(self._SHARED_YDL_BASE_PARAMS)
-                    merged.update(options)
-                    if "http_headers" in options and isinstance(options["http_headers"], dict):
-                        hdrs = dict(self._SHARED_YDL_BASE_PARAMS.get("http_headers") or {})
-                        hdrs.update(options["http_headers"])
-                        merged["http_headers"] = hdrs
-                    ydl.params.clear()
-                    ydl.params.update(merged)
-                    if hasattr(ydl, "cookiejar") and ydl.cookiejar is not None:
-                        try:
-                            ydl.cookiejar.clear()
-                        except Exception:
-                            pass
-            if ydl is None:
-                ydl = YoutubeDL(dict(options))
-                should_close = True
-
             if type(ydl).__module__.startswith("yt_dlp"):
                 try:
                     from yt_dlp.extractor import soundcloud as sc_mod
@@ -5017,13 +4965,10 @@ class StreamWorker(QThread):
                     pass
             return info
         finally:
-            if acquired:
-                self._SHARED_YDL_LOCK.release()
-            elif ydl is not None and should_close:
-                try:
-                    ydl.close()
-                except Exception:
-                    pass
+            try:
+                ydl.close()
+            except Exception:
+                pass
 
     def _download_stream_via_ytdlp(self, base_options, auth_options=None):
         """Прямая загрузка аудио силами самого yt-dlp в локальный кэш (точно как в DownloadWorker)."""
@@ -9417,13 +9362,20 @@ class PlayerBar(QFrame):
         self._viz_timer.setInterval(40)
         self._viz_timer.timeout.connect(self._step_visualizer)
 
-    def sync_visualizer_state(self, playing=False):
+    def _visualizer_playing(self):
         win = self.window()
-        viz_enabled = getattr(win, "visualizer_enabled", True)
-        if playing and viz_enabled:
-            if not self._viz_timer.isActive():
-                self._viz_timer.start()
-        elif self._viz_energy > 0.01:
+        player = getattr(win, "player", None)
+        return (player is not None
+                and player.playbackState() == QMediaPlayer.PlaybackState.PlayingState
+                and getattr(win, "visualizer_enabled", True))
+
+    def sync_visualizer_state(self):
+        playing = self._visualizer_playing()
+        if not self.isVisible() or self.window().isMinimized():
+            self._viz_timer.stop()
+            if not playing:
+                self._viz_energy = 0.0
+        elif playing or self._viz_energy > 0.01:
             if not self._viz_timer.isActive():
                 self._viz_timer.start()
         else:
@@ -9431,15 +9383,22 @@ class PlayerBar(QFrame):
             self._viz_timer.stop()
             self.update()
 
+    def showEvent(self, event):
+        super().showEvent(event)
+        self.sync_visualizer_state()
+
+    def hideEvent(self, event):
+        self._viz_timer.stop()
+        super().hideEvent(event)
+
+    def _visualizer_span(self):
+        return min(640.0, max(280.0, self.width() * 0.52))
+
     def _step_visualizer(self):
-        win = self.window()
-        playing = bool(
-            win is not None
-            and hasattr(win, "player")
-            and win.player.playbackState() == QMediaPlayer.PlaybackState.PlayingState
-            and getattr(win, "visualizer_enabled", True)
-        )
-        if playing:
+        if not self.isVisible() or self.window().isMinimized():
+            self._viz_timer.stop()
+            return
+        if self._visualizer_playing():
             self._viz_energy = min(1.0, self._viz_energy + 0.14)
             self._viz_phase = (self._viz_phase + 0.24) % (math.pi * 200.0)
         else:
@@ -9447,7 +9406,11 @@ class PlayerBar(QFrame):
             if self._viz_energy <= 0.01:
                 self._viz_energy = 0.0
                 self._viz_timer.stop()
-        self.update()
+        # Include the previous frame even when the bars are fading out.
+        span = self._visualizer_span()
+        height = max(2.5, self.height() * 0.44)
+        self.update(QRectF((self.width() - span) / 2, self.height() - 2 - height,
+                           span, height).adjusted(-1, -1, 1, 1).toAlignedRect())
 
     def set_cover_accent(self, pixmap):
         if pixmap is None or pixmap.isNull():
@@ -9494,12 +9457,16 @@ class PlayerBar(QFrame):
         # Живой спектр-эквалайзер на фоне нижней панели во время воспроизведения
         if self._viz_energy > 0.01 and getattr(win, "visualizer_enabled", True):
             num_bars = 44
-            span_w = min(640.0, max(280.0, self.width() * 0.52))
+            span_w = self._visualizer_span()
             start_x = (self.width() - span_w) / 2.0
             step_x = span_w / num_bars
             bar_w = max(3.0, step_x * 0.56)
             bottom_y = float(self.height() - 2.0)
             max_bar_h = float(self.height() * 0.44) * self._viz_energy
+            top_c = QColor(bright_col)
+            top_c.setAlpha(int((48 if light else 64) * self._viz_energy))
+            bot_c = QColor(bright_col)
+            bot_c.setAlpha(int((12 if light else 18) * self._viz_energy))
             painter.setPen(Qt.PenStyle.NoPen)
             for idx in range(num_bars):
                 norm = idx / max(1.0, float(num_bars - 1))
@@ -9511,10 +9478,6 @@ class PlayerBar(QFrame):
                 bh = max(2.5, max_bar_h * level)
                 bx = start_x + idx * step_x
                 bar_grad = QLinearGradient(bx, bottom_y - bh, bx, bottom_y)
-                top_c = QColor(bright_col)
-                top_c.setAlpha(int((48 if light else 64) * self._viz_energy))
-                bot_c = QColor(bright_col)
-                bot_c.setAlpha(int((12 if light else 18) * self._viz_energy))
                 bar_grad.setColorAt(0.0, top_c)
                 bar_grad.setColorAt(1.0, bot_c)
                 painter.setBrush(QBrush(bar_grad))
@@ -10300,7 +10263,6 @@ class MusicPlayer(QMainWindow):
                 and _SMOKE_DIRECTORY is None
                 and "unittest" not in sys.modules):
             self._startup_update_timer.start(3200)
-            QTimer.singleShot(150, self._prewarm_youtube_startup)
             if self.supermix_cover_url or self.youtube_mix_covers:
                 QTimer.singleShot(250, self._update_supermix_cover)
                 QTimer.singleShot(250, self._update_youtube_mix_covers)
@@ -10401,6 +10363,8 @@ class MusicPlayer(QMainWindow):
 
     def changeEvent(self, event):
         super().changeEvent(event)
+        if event.type() == QEvent.Type.WindowStateChange and hasattr(self, "player_bar"):
+            self.player_bar.sync_visualizer_state()
         tray_icon = getattr(self, "tray_icon", None)
         if (event.type() == QEvent.Type.WindowStateChange and self.isMinimized()
                 and getattr(self, "hide_on_minimize", False) and tray_icon is not None):
@@ -13414,37 +13378,6 @@ class MusicPlayer(QMainWindow):
             self.youtube_auth_mode, cookie_file=auth.get("cookie_file", ""),
             browser_spec=auth.get("cookies_from_browser", ""), parent=self, **kwargs
         )
-
-    def _prewarm_youtube_startup(self):
-        """В фоне прогревает cookies браузера, сессии SoundCloud и общий пул yt-dlp при старте, чтобы клик по треку или Миксу срабатывал мгновенно."""
-        def _prewarm_all():
-            try:
-                auth = self.youtube_auth_kwargs()
-                browser_spec = str(auth.get("cookies_from_browser") or "").strip()
-                if self.youtube_auth_mode == "browser" and browser_spec:
-                    try:
-                        YouTubeMusicAuth._cookies_from_browser(browser_spec)
-                    except Exception:
-                        pass
-                # Прогреваем сессии YouTube Innertube и SoundCloud (TCP/TLS keepalive)
-                try:
-                    StreamWorker._get_youtube_session()
-                except Exception:
-                    pass
-                try:
-                    StreamWorker.get_soundcloud_client_id()
-                    StreamWorker._get_soundcloud_session()
-                except Exception:
-                    pass
-                # Прогреваем общий экземпляр yt-dlp
-                try:
-                    StreamWorker._warmup_shared_ydl()
-                except Exception:
-                    pass
-            except Exception:
-                pass
-
-        threading.Thread(target=_prewarm_all, daemon=True, name="StartupPrewarm").start()
 
     def _known_mix_Lookup(self, mix_key):
         """Возвращает сохранённые (mix_id, cover_url) для мгновенного запуска микса без get_home()."""
@@ -20191,7 +20124,7 @@ class MusicPlayer(QMainWindow):
             "pause" if playing else "play", "#FFFFFF"
         ))
         if hasattr(self, "player_bar"):
-            self.player_bar.sync_visualizer_state(playing)
+            self.player_bar.sync_visualizer_state()
         if hasattr(self, "expanded_cover"):
             self.expanded_cover.sync_vinyl_state()
         self.update_playing_row_highlight()
