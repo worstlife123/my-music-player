@@ -9,6 +9,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: linux-appimage-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-24.04
@@ -22,7 +26,8 @@ jobs:
       - name: Install system dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y desktop-file-utils libxcb-cursor0 libxkbcommon-x11-0
+          sudo apt-get install -y desktop-file-utils libegl1 libgl1 libpulse0 libva2 libva-drm2 \
+            libxcb-cursor0 libxcb-shape0 libxcb-icccm4 libxcb-keysyms1 libxkbcommon-x11-0
       - name: Install player dependencies
         run: bash tools/setup_linux.sh
       - name: Build and smoke-test the AppImage
@@ -35,3 +40,35 @@ jobs:
             dist/AuroraMusicPlayer-x86_64.AppImage.sha256
           if-no-files-found: error
           compression-level: 0
+
+  publish:
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: AuroraMusicPlayer-linux-x86_64
+          path: dist
+      - name: Publish verified AppImage
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          cd dist
+          image=AuroraMusicPlayer-x86_64.AppImage
+          sha256sum --check "$image.sha256"
+          if gh release view linux-appimage >/dev/null 2>&1; then
+            gh release upload linux-appimage "$image" "$image.sha256" --clobber
+          else
+            gh release create linux-appimage "$image" "$image.sha256" \
+              --target "$GITHUB_SHA" --latest=false \
+              --title 'Aurora Music Player для Linux — AppImage' --notes-file - <<'NOTES'
+          Автоматическая сборка Aurora для 64-битного Linux. Python, Qt и Deno уже внутри.
+
+          Скачайте AppImage, в свойствах файла разрешите запуск как программы и откройте его.
+          При ошибке FUSE запустите файл с аргументом `--appimage-extract-and-run`.
+          NOTES
+          fi
