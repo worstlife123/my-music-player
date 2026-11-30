@@ -30,7 +30,16 @@ jobs:
             libxcb-cursor0 libxcb-shape0 libxcb-icccm4 libxcb-keysyms1 libxkbcommon-x11-0
       - name: Install player dependencies
         run: bash tools/setup_linux.sh
+      - name: Run network bypass unit tests
+        run: .build-venv/bin/python -m unittest tests/test_network_bypass.py -v
+      - name: Cache AppImage build tools
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/aurora-appimage-tools
+          key: aurora-appimage-tools-1.9.1-20251108
       - name: Build and smoke-test the AppImage
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: bash tools/build_linux_appimage.sh
       - uses: actions/upload-artifact@v4
         with:
@@ -42,7 +51,7 @@ jobs:
           compression-level: 0
 
   publish:
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
     needs: build
     runs-on: ubuntu-24.04
     permissions:
@@ -60,15 +69,23 @@ jobs:
           cd dist
           image=AuroraMusicPlayer-x86_64.AppImage
           sha256sum --check "$image.sha256"
-          if gh release view linux-appimage >/dev/null 2>&1; then
-            gh release upload linux-appimage "$image" "$image.sha256" --clobber
-          else
-            gh release create linux-appimage "$image" "$image.sha256" \
-              --target "$GITHUB_SHA" --latest=false \
-              --title 'Aurora Music Player для Linux — AppImage' --notes-file - <<'NOTES'
+          for attempt in 1 2 3; do
+            if gh release view linux-appimage >/dev/null 2>&1; then
+              if gh release upload linux-appimage "$image" "$image.sha256" --clobber; then
+                exit 0
+              fi
+            else
+              if gh release create linux-appimage "$image" "$image.sha256" \
+                --target "$GITHUB_SHA" --latest=false \
+                --title 'Aurora Music Player для Linux — AppImage' --notes-file - <<'NOTES'; then
           Автоматическая сборка Aurora для 64-битного Linux. Python, Qt и Deno уже внутри.
 
           Скачайте AppImage, в свойствах файла разрешите запуск как программы и откройте его.
           При ошибке FUSE запустите файл с аргументом `--appimage-extract-and-run`.
           NOTES
-          fi
+                exit 0
+              fi
+            fi
+            sleep $((attempt * 3))
+          done
+          exit 1

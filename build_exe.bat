@@ -68,7 +68,7 @@ if exist "fonts\*" set "PLAYER_FONT_OPTIONS=--add-data "%CD%\fonts;fonts""
 if exist "tools\generate_app_icon.py" "%PLAYER_BUILD_PYTHON%" tools\generate_app_icon.py >nul 2>&1
 
 echo [3/3] Building %PLAYER_NAME%.exe. Keep this window open until the build finishes.
-"%PLAYER_BUILD_PYTHON%" -m PyInstaller --noconfirm --clean %PLAYER_BUILD_MODE% %PLAYER_WINDOW_OPTION% --name "%PLAYER_NAME%" --icon "%PLAYER_ICON%" --add-data "%CD%\assets;assets" --distpath dist --workpath "%PLAYER_WORK_DIR%" --specpath . --collect-all yt_dlp --collect-all ytmusicapi --hidden-import requests --hidden-import certifi %PLAYER_FONT_OPTIONS% "%PLAYER_SOURCE%"
+"%PLAYER_BUILD_PYTHON%" -m PyInstaller --noconfirm --clean %PLAYER_BUILD_MODE% %PLAYER_WINDOW_OPTION% --name "%PLAYER_NAME%" --icon "%PLAYER_ICON%" --add-data "%CD%\assets;assets" --distpath dist --workpath "%PLAYER_WORK_DIR%" --specpath . --collect-all yt_dlp --collect-all ytmusicapi --hidden-import aurora_network_core --hidden-import requests --hidden-import certifi %PLAYER_FONT_OPTIONS% "%PLAYER_SOURCE%"
 if errorlevel 1 goto failed
 if not exist "%PLAYER_OUTPUT%" goto failed
 

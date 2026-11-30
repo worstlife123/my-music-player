@@ -74,7 +74,7 @@ def wait_for(predicate, seconds=4):
 
 class PlayerChanges(unittest.TestCase):
     def setUp(self):
-        self.directory = tempfile.TemporaryDirectory(dir=state.name)
+        self.directory = tempfile.TemporaryDirectory(dir=state.name, ignore_cleanup_errors=True)
         self.addCleanup(self.directory.cleanup)
         self.test_path = Path(self.directory.name)
         settings = QSettings(str(self.test_path / 'preferences.ini'), QSettings.Format.IniFormat)
@@ -93,6 +93,8 @@ class PlayerChanges(unittest.TestCase):
 
     def tearDown(self):
         self.w.stop_all()
+        for player in self.w.players:
+            player.setSource(m.QUrl())
         self.w._force_exit = True
         self.w.close()
         app.processEvents()
@@ -157,6 +159,7 @@ class PlayerChanges(unittest.TestCase):
         image = appimage_fixture(b"new")
         target.write_bytes(original)
         target.chmod(0o751)
+        expected_mode = stat.S_IMODE(target.stat().st_mode)
         opener = appimage_release_opener(image)
 
         with patch.object(m, "LINUX_APPIMAGE", True), patch.dict(os.environ, {"APPIMAGE": str(target)}), \
@@ -177,7 +180,7 @@ class PlayerChanges(unittest.TestCase):
             w.sidebar_update_button.click()
             wait_for(lambda: w._appimage_update_worker is None)
             self.assertEqual(target.read_bytes(), image)
-            self.assertEqual(stat.S_IMODE(target.stat().st_mode), 0o751)
+            self.assertEqual(stat.S_IMODE(target.stat().st_mode), expected_mode)
             self.assertFalse(staged.exists())
             self.assertIs(w.player, active_player)
             self.assertEqual(active_player.playbackState(), m.QMediaPlayer.PlaybackState.PlayingState)
@@ -2156,6 +2159,8 @@ class PlayerChanges(unittest.TestCase):
             yield reopened
         finally:
             reopened.stop_all()
+            for player in reopened.players:
+                player.setSource(m.QUrl())
             reopened._force_exit = True
             reopened.close()
             reopened.deleteLater()

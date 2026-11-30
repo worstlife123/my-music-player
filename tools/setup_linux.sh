@@ -20,6 +20,7 @@ uv --no-cache pip check --python "$venv/bin/python"
 npm_cache=$(mktemp -d)
 trap 'rm -rf -- "$npm_cache"' EXIT
 npm --registry https://registry.npmjs.org --cache "$npm_cache" \
+    --fetch-retries=5 --fetch-retry-mintimeout=2000 \
     --no-update-notifier install --prefix "$venv/deno" --no-save --no-package-lock \
     --ignore-scripts --no-audit --no-fund @deno/linux-x64-glibc@2.9.6
 if [[ ! -e "$venv/bin/deno" && ! -L "$venv/bin/deno" ]]; then

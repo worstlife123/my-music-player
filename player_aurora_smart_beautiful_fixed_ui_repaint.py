@@ -6129,7 +6129,7 @@ class AppImageUpdateWorker(QThread):
                 temporary.seek(0)
                 if not self._is_appimage(temporary.read(11)):
                     raise ValueError("GitHub вернул файл в неподдерживаемом формате AppImage.")
-                if mode is not None:
+                if mode is not None and hasattr(os, "fchmod"):
                     os.fchmod(temporary.fileno(), mode)
                 os.fsync(temporary.fileno())
             self._check_cancelled()
