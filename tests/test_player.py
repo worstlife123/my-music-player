@@ -114,6 +114,53 @@ class PlayerChanges(unittest.TestCase):
         self.w.play_track(track, -1)
         wait_for(lambda: self.w.requested_track is None and self.w.current_track is not None and self.w.current_track['url'] == track['url'])
 
+    def test_youtube_browser_choice_is_saved_and_launches_waterfox(self):
+        w = self.w
+        dialog = m.SettingsDialog(w)
+        dialog.youtube_playback.set_value("waterfox")
+        dialog.save_changes()
+        self.assertEqual(w.settings.value("youtube_playback_browser"), "waterfox")
+        track = self.youtube_track("browser0001")
+        environment = {"LD_LIBRARY_PATH": "/appimage/_internal", "LD_LIBRARY_PATH_ORIG": "/system"}
+        with patch.object(m.sys, "frozen", True, create=True), patch.dict(os.environ, environment), \
+             patch.object(m.shutil, "which", return_value="/usr/bin/waterfox") as which, \
+             patch.object(m.subprocess, "Popen") as launch, patch.object(m, "StreamWorker") as worker:
+            w.play_track(track, -1, start_position=3200)
+            w._warmup_first_search_result(track)
+        which.assert_called_once_with("waterfox")
+        launch.assert_called_once()
+        self.assertEqual(launch.call_args.args[0],
+                         ["/usr/bin/waterfox", "https://music.youtube.com/watch?v=browser0001&t=3s"])
+        self.assertEqual(launch.call_args.kwargs["env"]["LD_LIBRARY_PATH"], "/system")
+        worker.assert_not_called()
+        self.assertIsNone(w.requested_track)
+
+    def test_browser_playback_mode_uses_an_existing_offline_track_in_aurora(self):
+        w = self.w
+        w.youtube_playback_browser = "firefox"
+        track = self.youtube_track("offline0001")
+        downloaded = self.local_track("downloaded-youtube")["url"]
+        w._download_index[w.favorite_key(track)] = downloaded
+        with patch.object(w, "_open_youtube_playback") as open_browser, \
+             patch.object(w, "ensure_following_track_prepared"):
+            self.start(track)
+        open_browser.assert_not_called()
+        self.assertEqual(w.player.source().toLocalFile(), downloaded)
+
+    def test_failed_browser_launch_leaves_the_current_aurora_track_playing(self):
+        w = self.w
+        self.start(self.local_track("playing-before-browser"))
+        w.youtube_playback_browser = "system"
+        track = self.youtube_track("browser0002")
+        with patch.object(m.QDesktopServices, "openUrl", return_value=False) as open_browser, \
+             patch.object(w, "show_toast") as toast, patch.object(m, "StreamWorker") as worker:
+            w.play_track(track, -1)
+        self.assertEqual(open_browser.call_args.args[0].toString(),
+                         "https://music.youtube.com/watch?v=browser0002")
+        self.assertIn("Не удалось", toast.call_args.args[0])
+        self.assertEqual(w.player.playbackState(), m.QMediaPlayer.PlaybackState.PlayingState)
+        worker.assert_not_called()
+
     def test_appimage_settings_controls_keep_their_height_in_compact_dialog(self):
         with patch.object(m, "LINUX_APPIMAGE", True):
             dialog = m.SettingsDialog(self.w)

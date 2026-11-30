@@ -115,6 +115,12 @@ APPIMAGE_RELEASE_URL = f"https://github.com/{GITHUB_REPO}/releases/tag/linux-app
 APPIMAGE_ASSET = "AuroraMusicPlayer-x86_64.AppImage"
 APPIMAGE_RELEASE_API = f"https://api.github.com/repos/{GITHUB_REPO}/releases/tags/linux-appimage"
 APPIMAGE_DOWNLOAD_URL = f"https://github.com/{GITHUB_REPO}/releases/download/linux-appimage/{APPIMAGE_ASSET}"
+YOUTUBE_PLAYBACK_CHOICES = (
+    ("В Aurora", "aurora"),
+    ("В Firefox", "firefox"),
+    ("В Waterfox", "waterfox"),
+    ("В системном браузере", "system"),
+)
 
 
 APP_USER_MODEL_ID = "AuroraLocal.MusicPlayer"
@@ -9126,6 +9132,10 @@ class SettingsDialog(QDialog):
             player.audio_quality, width=230
         )
         play_layout.addLayout(self._form_row("Качество аудио", self.audio_quality))
+        if sys.platform == "linux":
+            self.youtube_playback = MenuChoice(YOUTUBE_PLAYBACK_CHOICES, player.youtube_playback_browser, width=230)
+            self.youtube_playback.setToolTip("Выбери браузер, в котором у тебя играет YouTube Music.")
+            play_layout.addLayout(self._form_row("Запуск YouTube Music", self.youtube_playback))
 
         # Громкость: по шкале можно кликать, а справа выбрать пресет.
         self.volume = ClickSlider(Qt.Orientation.Horizontal)
@@ -9474,6 +9484,8 @@ class SettingsDialog(QDialog):
         player.change_limit(int(self.result_count.value()))
         player.volume_slider.setValue(self.volume.value())
         player.audio_quality = str(self.audio_quality.currentData())
+        if sys.platform == "linux":
+            player.youtube_playback_browser = self.youtube_playback.value()
         new_theme = str(self.theme_choice.currentData())
         if new_theme in ("dark", "light") and new_theme != player.theme:
             player.theme = new_theme
@@ -10225,6 +10237,11 @@ class MusicPlayer(QMainWindow):
         self.audio_quality = str(self.settings.value("audio_quality", "auto") or "auto")
         if self.audio_quality not in ("auto", "high", "economy", "compatibility"):
             self.audio_quality = "auto"
+        self.youtube_playback_browser = "aurora"
+        if sys.platform == "linux":
+            browser = self.settings.value("youtube_playback_browser", "aurora", type=str)
+            if browser in {value for _, value in YOUTUBE_PLAYBACK_CHOICES}:
+                self.youtube_playback_browser = browser
         self.minimize_to_tray = self.settings.value("minimize_to_tray", True, type=bool)
         self.hide_on_minimize = self.settings.value("hide_on_minimize", False, type=bool)
         self._force_exit = False
@@ -12840,6 +12857,8 @@ class MusicPlayer(QMainWindow):
         self.settings.setValue("volume", int(round(self.volume * 100)))
         self.settings.setValue("search_limit", self.result_limit)
         self.settings.setValue("audio_quality", self.audio_quality)
+        if sys.platform == "linux":
+            self.settings.setValue("youtube_playback_browser", self.youtube_playback_browser)
         self.settings.setValue("minimize_to_tray", self.minimize_to_tray)
         self.settings.setValue("hide_on_minimize", self.hide_on_minimize)
         self.settings.setValue("fade_duration_ms", self.fade_duration_ms)
@@ -16495,6 +16514,8 @@ class MusicPlayer(QMainWindow):
     def _warmup_first_search_result(self, track):
         if self._force_exit or not isinstance(track, dict) or not track.get("url"):
             return
+        if self._uses_youtube_browser(track):
+            return
         if self.requested_track is not None or self.pending_slot is not None:
             return
         if self.prefetch_worker is not None:
@@ -19896,6 +19917,8 @@ class MusicPlayer(QMainWindow):
         if track.get("source") == "local":
             self.preload_in_qt(track, QUrl.fromLocalFile(key))
             return
+        if self._uses_youtube_browser(track):
+            return
         cached = self.get_cached_stream(key)
         if cached:
             self.preload_in_qt(track, QUrl(cached["url"]))
@@ -20042,8 +20065,60 @@ class MusicPlayer(QMainWindow):
         worker.finished.connect(worker.deleteLater)
         worker.start()
 
+    def _uses_youtube_browser(self, track):
+        return track.get("source") == "youtube" and self.youtube_playback_browser != "aurora"
+
+    def _open_youtube_playback(self, track, start_position):
+        video_id = self.youtube_video_id(track)
+        if not re.fullmatch(r"[A-Za-z0-9_-]{11}", video_id):
+            self.show_toast("Не удалось определить ссылку на трек YouTube Music.", 4500)
+            return
+        url = f"https://music.youtube.com/watch?v={video_id}"
+        seconds = max(0, int(start_position)) // 1000
+        if seconds:
+            url += f"&t={seconds}s"
+        browser = self.youtube_playback_browser
+        try:
+            if browser == "system":
+                if not QDesktopServices.openUrl(QUrl(url)):
+                    raise OSError("Не удалось запустить системный браузер.")
+            else:
+                executable = shutil.which(browser) or shutil.which(f"{browser}-bin")
+                if executable is None:
+                    name = "Firefox" if browser == "firefox" else "Waterfox"
+                    raise OSError(f"{name} не найден. Если он назначен основным, выбери «В системном браузере».")
+                env = os.environ.copy()
+                if getattr(sys, "frozen", False):
+                    # The system browser needs host libraries instead of Qt's AppImage libraries.
+                    original = env.pop("LD_LIBRARY_PATH_ORIG", "")
+                    if original:
+                        env["LD_LIBRARY_PATH"] = original
+                    else:
+                        env.pop("LD_LIBRARY_PATH", None)
+                subprocess.Popen([executable, url], env=env, stdin=subprocess.DEVNULL,
+                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, close_fds=True)
+        except OSError as error:
+            self.set_status(str(error), "youtube")
+            self.show_toast(str(error), 5000)
+            return
+
+        self.cancel_pending_request()
+        if self.prefetch_worker is not None:
+            self.prefetch_worker.cancel()
+        self._finish_transition_pending = False
+        self._playback_wanted = False
+        self.playback_watchdog.stop()
+        self.player.pause()
+        self.set_status("Трек открыт в YouTube Music.", "youtube")
+        self.show_toast("Трек открыт в браузере. Если он ждёт запуска, нажми ▶ на сайте.", 4500)
+
     def play_track(self, track, index, start_position=0, restore_session=False):
         """Запоминаем запрос и подготавливаем музыку на другом QMediaPlayer."""
+        key = self._key(track)
+        offline_path = self.offline_path_for(track) if key else None
+        if key and not offline_path and self._uses_youtube_browser(track):
+            self._open_youtube_playback(track, start_position)
+            return
         if self.supermix_session is not None and (self.queue_mode != "supermix" or index < 0):
             self._stop_supermix_session()
             self.queue_mode = "manual"
@@ -20058,7 +20133,6 @@ class MusicPlayer(QMainWindow):
         self.requested_index = index
         self.request_started = time.perf_counter()
         self.pending_refreshed = False
-        key = self._key(track)
         if not key:
             self.set_status("В выбранном треке нет ссылки.")
             self.requested_track = None
@@ -20066,7 +20140,6 @@ class MusicPlayer(QMainWindow):
         if self.prefetch_worker is not None and self.prefetch_target != key:
             self.prefetch_worker.cancel()
 
-        offline_path = self.offline_path_for(track)
         if offline_path:
             self.requested_track["local_path"] = offline_path
             self.start_pending_media(QUrl.fromLocalFile(offline_path), "офлайн-файл")
@@ -20786,6 +20859,9 @@ class MusicPlayer(QMainWindow):
             self._playback_wanted = False
             self.player.pause()
         elif not self.player.source().isEmpty():
+            if self._uses_youtube_browser(self.current_track or {}) and not self.player.source().isLocalFile():
+                self.play_track(self.current_track, self.current_queue_index, start_position=self.player.position())
+                return
             self._playback_wanted = True
             self._network_recovery_attempts = 0
             self._last_progress_at = time.monotonic()
