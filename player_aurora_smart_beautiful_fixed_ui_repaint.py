@@ -35,6 +35,30 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qs, quote, quote_plus, urljoin, urlsplit, urlunsplit
 from urllib.request import HTTPRedirectHandler, HTTPSHandler, Request, build_opener
 
+_AURORA_APP_ROOT = str(Path(__file__).resolve().parent)
+if _AURORA_APP_ROOT not in sys.path:
+    sys.path.insert(0, _AURORA_APP_ROOT)
+
+from aurora_network_core import (
+    INNERTUBE_CLIENTS,
+    NETWORK_MODES,
+    NetworkManager,
+    ProxyConfigError,
+    VISIONOS_UA,
+    build_innertube_player_request,
+    extract_player_audio_candidates,
+    get_visitor_data,
+    googlevideo_second_host,
+    innertube_search_youtube,
+    innertube_watch_radio,
+    parse_proxy_url,
+    prefer_visionos_hls,
+    redact_proxy_url,
+    resolve_hls_segments_from_master,
+    set_prefer_visionos_hls,
+    wrap_ytmusic_session,
+)
+
 try:
     import requests
 except ImportError:
@@ -459,12 +483,15 @@ def refresh_native_title_bars(theme):
                 apply_native_title_bar(widget, native_window_theme(widget))
 
 def yt_dlp_tls_options():
-    """Проверяет HTTPS и учитывает явно настроенное системное хранилище CA."""
+    """Проверяет HTTPS и учитывает явно настроенное системное хранилище CA и прокси."""
     options = {"nocheckcertificate": False}
     # yt-dlp по умолчанию выбирает certifi и игнорирует SSL_CERT_FILE/SSL_CERT_DIR.
     # Поддерживаем доверенные CA пользователя/прокси без отключения проверки TLS.
     if os.environ.get("SSL_CERT_FILE") or os.environ.get("SSL_CERT_DIR"):
         options["compat_opts"] = {"no-certifi"}
+    proxy_opts = NetworkManager.instance().yt_dlp_proxy_options()
+    if proxy_opts:
+        options.update(proxy_opts)
     return options
 
 
@@ -1927,7 +1954,18 @@ class SearchWorker(QThread):
         if not requested_norm:
             raise RuntimeError("Не задано имя исполнителя для каталога YouTube Music.")
 
-        ytm = YTMusic()
+        ytm_session = wrap_ytmusic_session(requests.Session()) if requests is not None else None
+        try:
+            ytm = YTMusic(requests_session=ytm_session) if ytm_session is not None else YTMusic()
+            return self._fetch_youtube_music_artist_catalog_with_client(ytm, requested_name, requested_norm, limit)
+        finally:
+            if ytm_session is not None:
+                try:
+                    ytm_session.close()
+                except Exception:
+                    pass
+
+    def _fetch_youtube_music_artist_catalog_with_client(self, ytm, requested_name, requested_norm, limit):
         artist_results = ytm.search(requested_name, filter="artists", limit=15) or []
 
         def result_artist_name(item):
@@ -2486,6 +2524,7 @@ class SearchWorker(QThread):
 
         progress_state = {"sent": False}
         is_real_ydl = False
+        data = None
         try:
             with YoutubeDL(options) as ydl:
                 is_real_ydl = type(ydl).__module__.startswith("yt_dlp")
@@ -2521,11 +2560,32 @@ class SearchWorker(QThread):
                     f"Подробности: {str(error).replace(chr(10), ' ')[:260]}"
                 ) from error
             if not (auth_options and cookie_load_failed and not is_youtube_likes):
-                if self.source == "soundcloud" and not self.direct_url and is_real_ydl:
-                    direct_entries = self._fetch_soundcloud_direct_api(limit)
-                    if direct_entries:
-                        data = {"entries": direct_entries}
-                    else:
+                if is_real_ydl and not self._cancel_requested:
+                    # Пробуем встроенный обход DPI или прямой InnerTube API (youtubei.googleapis.com)
+                    retried_ok = False
+                    if NetworkManager.instance().mark_direct_failure("www.youtube.com" if self.source == "youtube" else "soundcloud.com"):
+                        try:
+                            relay_opts = dict(options)
+                            relay_opts.update(NetworkManager.instance().yt_dlp_proxy_options(force_relay=True))
+                            with YoutubeDL(relay_opts) as ydl:
+                                self._configure_fast_soundcloud_ydl(ydl)
+                                self._configure_fast_youtube_ydl(ydl, emit_progress, limit, progress_state)
+                                data = ydl.extract_info(target, download=False)
+                                retried_ok = bool(isinstance(data, dict) and data.get("entries"))
+                        except Exception:
+                            data = None
+                    if not retried_ok:
+                        if self.source == "youtube" and not self.direct_url and self.query:
+                            direct_entries = innertube_search_youtube(self.query, limit=limit, sort_mode=self.sort_mode)
+                            if direct_entries:
+                                data = {"entries": direct_entries}
+                                retried_ok = True
+                        elif self.source == "soundcloud" and not self.direct_url:
+                            direct_entries = self._fetch_soundcloud_direct_api(limit)
+                            if direct_entries:
+                                data = {"entries": direct_entries}
+                                retried_ok = True
+                    if not retried_ok:
                         raise
                 else:
                     raise
@@ -2537,6 +2597,12 @@ class SearchWorker(QThread):
                     self._configure_fast_soundcloud_ydl(ydl)
                     self._configure_fast_youtube_ydl(ydl, emit_progress, limit, progress_state)
                     data = ydl.extract_info(target, download=False)
+
+        if (self.source == "youtube" and not self.direct_url and self.query and is_real_ydl
+                and (not isinstance(data, dict) or not data.get("entries"))):
+            direct_entries = innertube_search_youtube(self.query, limit=limit, sort_mode=self.sort_mode)
+            if direct_entries:
+                data = {"entries": direct_entries}
 
         if (self.source == "soundcloud" and not self.direct_url and is_real_ydl
                 and (not isinstance(data, dict) or not data.get("entries"))):
@@ -2967,9 +3033,11 @@ class SearchWorker(QThread):
         if self.source == "youtube":
             video_id = YouTubeRatingWorker._video_id(seed)
             # 1) Настоящий алгоритмический радио-микс YouTube Music по videoId.
+            ytm_session = None
             try:
                 from ytmusicapi import YTMusic
-                ytm = YTMusic()
+                ytm_session = wrap_ytmusic_session(requests.Session()) if requests is not None else None
+                ytm = YTMusic(requests_session=ytm_session) if ytm_session is not None else YTMusic()
                 if not video_id and (seed_artist or seed_title):
                     search_q = f"{seed_artist} {seed_title}".strip()
                     found = ytm.search(search_q, filter="songs", limit=5) or []
@@ -3027,6 +3095,19 @@ class SearchWorker(QThread):
                                 pass
             except Exception as ytm_err:
                 logging.getLogger("aurora").info("YTMusic radio watch_playlist fallback: %s", ytm_err)
+            finally:
+                if ytm_session is not None:
+                    try:
+                        ytm_session.close()
+                    except Exception:
+                        pass
+
+            # 2.5) Прямой InnerTube /next через youtubei.googleapis.com на случай блокировки music.youtube.com
+            if not candidate_groups and video_id and not self._cancel_requested:
+                direct_radio = innertube_watch_radio(video_id, limit=max(50, self.limit))
+                if direct_radio:
+                    candidate_groups.append(direct_radio)
+                    notes.append("Радио YouTube через InnerTube API.")
 
             # 3) Запасной вариант через нативный плейлист YouTube Mix RD<video_id> в yt-dlp.
             current_filtered = self._filter_and_diversify_radio_tracks(candidate_groups, seed)
@@ -3499,6 +3580,7 @@ class YouTubeRatingWorker(QThread, YouTubeMusicAuth):
             from ytmusicapi import YTMusic, LikeStatus
 
             with requests.Session() as session:
+                wrap_ytmusic_session(session)
                 original_request = session.request
 
                 def tracked_request(method, url, *args, **kwargs):
@@ -3697,6 +3779,7 @@ class SupermixWorker(QThread, YouTubeMusicAuth):
             metadata = {"mix_id": self.mix_id}
             deadline = time.monotonic() + self.REQUEST_BUDGET_SECONDS
             with requests.Session() as session:
+                wrap_ytmusic_session(session)
                 original_request = session.request
 
                 def bounded_request(method, url, *args, **kwargs):
@@ -3841,6 +3924,7 @@ def _create_keepalive_stream_session(prefer_ipv4=False):
     )
     session.mount("https://", adapter)
     session.mount("http://", adapter)
+    NetworkManager.instance().apply_to_requests_session(session)
     return session
 
 
@@ -3886,6 +3970,8 @@ class BufferedStreamEntry:
         self.eof = False
         self.fully_buffered = False
         self.failed = False
+        self.po_token_cutoff = False
+        self._use_backup_cdn = False
         self.last_error = ""
         self.closed = False
         self.active_readers = 0
@@ -4123,8 +4209,14 @@ class BufferedStreamEntry:
                     end_byte = min(end_byte, self.total_size - 1)
 
                 self._req_number += 1
+                if not self.backup_urls and "googlevideo.com" in self.remote_url.lower():
+                    alt_host_url = googlevideo_second_host(self.remote_url)
+                    if alt_host_url:
+                        self.backup_urls.append(alt_host_url)
                 active_url = self.remote_url
-                if attempt >= 1 and self.backup_urls:
+                if self._use_backup_cdn and self.backup_urls:
+                    active_url = self.backup_urls[0]
+                elif attempt >= 1 and self.backup_urls:
                     active_url = self.backup_urls[(attempt - 1) % len(self.backup_urls)]
                 if attempt == 0 and not re.search(r"[?&]range=", active_url):
                     target_url = self._with_googlevideo_params(
@@ -4155,7 +4247,7 @@ class BufferedStreamEntry:
                             prefer_ipv4=(attempt >= 2)
                         )
                     if session is not None:
-                        with session.get(target_url, headers=req_headers, stream=True, timeout=(3.0, 5.0)) as resp:
+                        with session.get(target_url, headers=req_headers, stream=True, timeout=(3.5, 6.0)) as resp:
                             status = resp.status_code
                             if status == 416:
                                 with self._cond:
@@ -4166,8 +4258,13 @@ class BufferedStreamEntry:
                                 return self.blocks.get(initial_start_block, b"")
                             if status >= 400:
                                 last_err = f"HTTP {status}"
-                                if status in (401, 403) and initial_start_block == 0:
-                                    if not self.backup_urls and attempt >= 1:
+                                if status in (401, 403):
+                                    if self.backup_urls and not self._use_backup_cdn:
+                                        self._use_backup_cdn = True
+                                    if initial_start_block >= 8:
+                                        self.po_token_cutoff = True
+                                        set_prefer_visionos_hls(True)
+                                    if initial_start_block == 0 and not self.backup_urls and attempt >= 1:
                                         break
                                 time.sleep(0.06)
                                 continue
@@ -4313,6 +4410,9 @@ class BufferedStreamEntry:
                     time.sleep(0.06)
                 except Exception as err:
                     last_err = str(err)
+                    host = (urlsplit(target_url).hostname or "").lower()
+                    if host and host not in ("127.0.0.1", "localhost"):
+                        NetworkManager.instance().mark_direct_failure(host)
                     time.sleep(0.08)
 
             with self._cond:
@@ -4561,42 +4661,54 @@ class BufferedStreamEntry:
                     self._cond.notify_all()
                 return
 
-            for seg_idx, seg_url in enumerate(segments):
+            use_second_cdn = False
+            for seg_idx, raw_seg_url in enumerate(segments):
                 if self.closed:
                     return
                 if self._hls_size >= self.MAX_HLS_BYTES:
                     raise RuntimeError("Превышен предел буфера сегментированного аудио.")
+                seg_url = (googlevideo_second_host(raw_seg_url) or raw_seg_url) if use_second_cdn else raw_seg_url
                 segment_ready = False
-                max_tries = 2 if seg_idx == 0 else 4
+                max_tries = 3 if seg_idx == 0 else 4
                 for attempt in range(max_tries):
                     if self.closed or self.failed:
                         break
+                    cur_seg_url = seg_url
+                    if attempt >= 1:
+                        alt_seg = googlevideo_second_host(raw_seg_url)
+                        if alt_seg:
+                            cur_seg_url = alt_seg
                     try:
-                        s = self._get_session(reset=(attempt >= 1), prefer_ipv4=(attempt == 1))
+                        s = self._get_session(reset=(attempt >= 1), prefer_ipv4=(attempt == 2))
                         if s is not None:
-                            with s.get(seg_url, headers=dict(self.headers), stream=True,
-                                       timeout=(3.0, 5.0)) as seg_resp:
+                            with s.get(cur_seg_url, headers=dict(self.headers), stream=True,
+                                       timeout=(3.5, 6.0)) as seg_resp:
                                 if seg_resp.status_code < 400:
                                     segment_ready = self._buffer_hls_segment(
                                         seg_resp.iter_content(chunk_size=self.BLOCK_SIZE)
                                     )
-                                elif seg_resp.status_code in (401, 403) and seg_idx == 0:
+                                elif seg_resp.status_code in (401, 403) and seg_idx == 0 and not googlevideo_second_host(raw_seg_url):
                                     break
                         else:
-                            seg_req = Request(seg_url, headers=dict(self.headers))
+                            seg_req = Request(cur_seg_url, headers=dict(self.headers))
                             with opener.open(seg_req, timeout=4.5) as seg_uresp:
                                 segment_ready = self._buffer_hls_segment(
                                     iter(lambda: seg_uresp.read(self.BLOCK_SIZE), b"")
                                 )
                         if segment_ready:
+                            if attempt >= 1 and cur_seg_url != raw_seg_url:
+                                use_second_cdn = True
                             break
                     except HTTPError as http_err:
                         self.last_error = f"HTTP {http_err.code}"
-                        if http_err.code in (401, 403) and seg_idx == 0:
+                        if http_err.code in (401, 403) and seg_idx == 0 and not googlevideo_second_host(raw_seg_url):
                             break
                         time.sleep(0.08)
                     except Exception as err:
                         self.last_error = str(err)
+                        host = (urlsplit(cur_seg_url).hostname or "").lower()
+                        if host and host not in ("127.0.0.1", "localhost"):
+                            NetworkManager.instance().mark_direct_failure(host)
                         time.sleep(0.1 * (attempt + 1))
                 if not segment_ready:
                     with self._cond:
@@ -4671,7 +4783,7 @@ class LocalStreamProxy:
                         self.end_headers()
                         return
 
-                    if not entry.wait_for_initial_bytes(min_bytes=1024, timeout=2.2):
+                    if not entry.wait_for_initial_bytes(min_bytes=1024, timeout=3.5):
                         self.send_response(502)
                         self.send_header("Content-Length", "0")
                         self.end_headers()
@@ -4849,8 +4961,8 @@ class StreamWorker(QThread):
     metadata_ready = pyqtSignal(dict)
     failed = pyqtSignal(str)
 
-    YOUTUBE_FAST_BUDGET = 3.0
-    YOUTUBE_BUFFER_START_TIMEOUT = 5.0
+    YOUTUBE_FAST_BUDGET = 6.0
+    YOUTUBE_BUFFER_START_TIMEOUT = 7.0
     _SOUNDCLOUD_API_SESSION = None
     _SOUNDCLOUD_API_SESSION_LOCK = threading.Lock()
     _SOUNDCLOUD_RESOLVED_TRACKS = {}
@@ -5091,7 +5203,110 @@ class StreamWorker(QThread):
                         return QUrl.fromLocalFile(str(prepared.resolve())).toString(), info
             except Exception:
                 continue
+        if "youtube" in url.lower() or "youtu.be" in url.lower() or self.track.get("source") == "youtube":
+            direct_file = self._download_direct_youtube_to_file(cache_dir / f"{stem}.m4a")
+            if direct_file is not None:
+                return direct_file
         return None, None
+
+    def _download_direct_youtube_to_file(self, out_path):
+        """Резервная прямая загрузка аудио через InnerTube (VISIONOS/HLS/IOS_PRODUCER) без yt-dlp."""
+        if requests is None or self._cancel_requested:
+            return None
+        video_id = self._extract_youtube_video_id()
+        if not video_id:
+            return None
+        session = self._get_youtube_session() or _create_keepalive_stream_session(prefer_ipv4=False)
+        if session is None:
+            return None
+        visitor_data = get_visitor_data() if "unittest" not in sys.modules else ""
+        for spec in INNERTUBE_CLIENTS[:3]:
+            if self._cancel_requested:
+                return None
+            req_headers, payload = build_innertube_player_request(spec, video_id, visitor_data=visitor_data)
+            for ep in (
+                "https://youtubei.googleapis.com/youtubei/v1/player?prettyPrint=false",
+                "https://www.youtube.com/youtubei/v1/player?prettyPrint=false",
+            ):
+                try:
+                    resp = session.post(ep, json=payload, headers=req_headers, timeout=(3.5, 6.0))
+                    if resp.status_code != 200:
+                        continue
+                    data = resp.json()
+                    cands, hls_url, _ = extract_player_audio_candidates(
+                        data, spec["ua"], audio_quality=self.audio_quality, avoid_format_id=self.avoid_format_id
+                    )
+                    details = data.get("videoDetails") or {}
+                    meta_info = {
+                        "title": str(details.get("title") or self.track.get("title") or "Трек"),
+                        "duration": float(details.get("lengthSeconds") or self.track.get("duration") or 0.0),
+                        "format_id": "234",
+                    }
+                    # Пробуем HLS (устойчиво к отсечению на 1 МиБ), затем прогрессивные ссылки
+                    if hls_url and spec["key"] == "visionos":
+                        segs, _ = resolve_hls_segments_from_master(hls_url, session, ua=spec["ua"])
+                        if segs:
+                            tmp = out_path.with_suffix(".part")
+                            with open(tmp, "wb") as fh:
+                                ok = True
+                                for seg in segs:
+                                    if self._cancel_requested:
+                                        ok = False
+                                        break
+                                    seg_ok = False
+                                    for cand_seg in (seg, googlevideo_second_host(seg)):
+                                        if not cand_seg:
+                                            continue
+                                        try:
+                                            with session.get(cand_seg, headers={"User-Agent": spec["ua"]}, stream=True, timeout=(4.0, 8.0)) as sr:
+                                                if sr.status_code < 400:
+                                                    for chunk in sr.iter_content(65536):
+                                                        if chunk:
+                                                            fh.write(chunk)
+                                                    seg_ok = True
+                                                    break
+                                        except Exception:
+                                            continue
+                                    if not seg_ok:
+                                        ok = False
+                                        break
+                            if ok and tmp.is_file() and tmp.stat().st_size > 1024:
+                                tmp.replace(out_path)
+                                return QUrl.fromLocalFile(str(out_path.resolve())).toString(), meta_info
+                            try:
+                                tmp.unlink(missing_ok=True)
+                            except OSError:
+                                pass
+                    for _, _, cand in cands[:2]:
+                        for dl_url in [cand["url"], *cand.get("backup_urls", [])]:
+                            tmp = out_path.with_suffix(f".{cand['ext']}.part")
+                            try:
+                                with session.get(dl_url, headers={"User-Agent": cand["ua"]}, stream=True, timeout=(4.0, 10.0)) as fr:
+                                    if fr.status_code < 400:
+                                        written = 0
+                                        with open(tmp, "wb") as fh:
+                                            for chunk in fr.iter_content(65536):
+                                                if self._cancel_requested:
+                                                    break
+                                                if chunk:
+                                                    fh.write(chunk)
+                                                    written += len(chunk)
+                                        if not self._cancel_requested and written > 1024 and (
+                                            not cand.get("filesize") or written >= cand["filesize"] * 0.98
+                                        ):
+                                            final_out = out_path.with_suffix(f".{cand['ext']}")
+                                            tmp.replace(final_out)
+                                            meta_info["format_id"] = cand["itag"]
+                                            return QUrl.fromLocalFile(str(final_out.resolve())).toString(), meta_info
+                            except Exception:
+                                pass
+                            try:
+                                tmp.unlink(missing_ok=True)
+                            except OSError:
+                                pass
+                except Exception:
+                    continue
+        return None
 
     @staticmethod
     def _select_audio_candidate(info):
@@ -5154,8 +5369,10 @@ class StreamWorker(QThread):
             f for f in raw_formats
             if f.get("vcodec") in (None, "none")
         ]
+        backup_primary = googlevideo_second_host(stream_url)
         proxy_url, proxy_entry = LocalStreamProxy.instance().register_stream(
             stream_url, headers=headers, ext=ext, protocol=protocol,
+            backup_urls=[backup_primary] if backup_primary else None,
             fragments=selected_info.get("fragments"),
             fragment_base_url=selected_info.get("fragment_base_url"),
             total_size=selected_info.get("filesize") if protocol in ("https", "http") and not selected_info.get("fragments") else None,
@@ -5171,8 +5388,10 @@ class StreamWorker(QThread):
             alt_headers = alt.get("http_headers") or headers
             alt_ext = alt.get("ext") or ext
             alt_proto = alt.get("protocol") or protocol
+            alt_backup = googlevideo_second_host(alt["url"])
             alt_proxy_url, alt_entry = LocalStreamProxy.instance().register_stream(
                 alt["url"], headers=alt_headers, ext=alt_ext, protocol=alt_proto,
+                backup_urls=[alt_backup] if alt_backup else None,
                 fragments=alt.get("fragments"),
                 fragment_base_url=alt.get("fragment_base_url"),
                 total_size=alt.get("filesize") if alt_proto in ("https", "http") and not alt.get("fragments") else None,
@@ -5205,7 +5424,7 @@ class StreamWorker(QThread):
         return ""
 
     def _resolve_fast_youtube_stream(self):
-        """Пробует прямые ссылки YouTube с общим лимитом ожидания перед yt-dlp."""
+        """Пробует прямые ссылки YouTube (ytm-rs: VISIONOS/HLS/IOS_PRODUCER/ANDROID_VR + second_host) с общим бюджетом."""
         if requests is None or not self._is_real_extract():
             return None
         url = str(self.track.get("url") or "")
@@ -5226,171 +5445,145 @@ class StreamWorker(QThread):
         if session is None:
             return None
 
-        innertube_clients = (
-            {
-                "id": "28",
-                "version": "1.60.19",
-                "ua": "com.google.android.apps.youtube.vr.oculus/1.60.19 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip",
-                "client": {
-                    "clientName": "ANDROID_VR",
-                    "clientVersion": "1.60.19",
-                    "androidSdkVersion": 32,
-                    "userAgent": "com.google.android.apps.youtube.vr.oculus/1.60.19 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip",
-                    "osName": "Android",
-                    "osVersion": "12L",
-                    "hl": "ru",
-                    "gl": "US",
-                },
-            },
-            {
-                "id": "3",
-                "version": "20.10.38",
-                "ua": "com.google.android.youtube/20.10.38 (Linux; U; Android 14) gzip",
-                "client": {
-                    "clientName": "ANDROID",
-                    "clientVersion": "20.10.38",
-                    "androidSdkVersion": 34,
-                    "userAgent": "com.google.android.youtube/20.10.38 (Linux; U; Android 14) gzip",
-                    "osName": "Android",
-                    "osVersion": "14",
-                    "hl": "ru",
-                    "gl": "US",
-                },
-            },
-            {
-                "id": "5",
-                "version": "20.10.4",
-                "ua": "com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)",
-                "client": {
-                    "clientName": "IOS",
-                    "clientVersion": "20.10.4",
-                    "deviceMake": "Apple",
-                    "deviceModel": "iPhone16,2",
-                    "osName": "iPhone",
-                    "osVersion": "18.3.2.22D82",
-                    "hl": "ru",
-                    "gl": "US",
-                },
-            },
+        in_tests = "unittest" in sys.modules
+        visitor_data = "" if in_tests else get_visitor_data()
+        endpoints = (
+            "https://youtubei.googleapis.com/youtubei/v1/player?prettyPrint=false",
+            "https://www.youtube.com/youtubei/v1/player?prettyPrint=false",
         )
+        # При восстановлении после 1 МиБ отсечения запоминаем переход на HLS (ytm-rs)
+        if self.avoid_format_id in ("140", "251", "250", "249", "18"):
+            set_prefer_visionos_hls(True)
+        prefer_hls = prefer_visionos_hls()
 
-        endpoint = "https://www.youtube.com/youtubei/v1/player?prettyPrint=false"
         deadline = time.monotonic() + self.YOUTUBE_FAST_BUDGET
-        for spec in innertube_clients:
+        for spec in INNERTUBE_CLIENTS:
             remaining = deadline - time.monotonic()
             if self._cancel_requested or remaining < 0.2:
                 return None
-            req_headers = {
-                "User-Agent": spec["ua"],
-                "Content-Type": "application/json",
-                "Accept": "application/json",
-                "X-YouTube-Client-Name": spec["id"],
-                "X-YouTube-Client-Version": spec["version"],
-                "Origin": "https://www.youtube.com",
-            }
-            payload = {
-                "context": {"client": spec["client"]},
-                "videoId": video_id,
-                "playbackContext": {
-                    "contentPlaybackContext": {
-                        "html5Preference": "HTML5_PREF_WANTS",
-                    }
-                },
-                "contentCheckOk": True,
-                "racyCheckOk": True,
-            }
-            try:
-                connect_timeout = min(1.0, remaining / 2)
-                read_timeout = min(1.5, remaining - connect_timeout)
-                resp = session.post(endpoint, json=payload, headers=req_headers,
-                                    timeout=(connect_timeout, read_timeout))
-                if resp.status_code != 200:
-                    continue
-                data = resp.json()
-                if not isinstance(data, dict):
-                    continue
-                status_obj = data.get("playabilityStatus") or {}
-                if status_obj.get("status") != "OK":
-                    continue
-                streaming = data.get("streamingData") or {}
-                raw_fmts = list(streaming.get("adaptiveFormats") or []) + list(streaming.get("formats") or [])
-                audio_candidates = []
-                for fmt in raw_fmts:
-                    if not isinstance(fmt, dict):
-                        continue
-                    f_url = str(fmt.get("url") or "").strip()
-                    if not f_url.startswith(("https://", "http://")):
-                        continue
-                    itag = str(fmt.get("itag") or "")
-                    if self.avoid_format_id and itag == self.avoid_format_id:
-                        continue
-                    mime = str(fmt.get("mimeType") or "").lower()
-                    is_audio_only = mime.startswith("audio/")
-                    if not is_audio_only and itag != "18":
-                        continue
-                    ext = "m4a" if ("mp4" in mime and is_audio_only) else ("webm" if "webm" in mime else "mp4")
-                    bitrate = int(fmt.get("averageBitrate") or fmt.get("bitrate") or 0)
-                    clen_str = str(fmt.get("contentLength") or "").strip()
-                    clen = int(clen_str) if clen_str.isdigit() else None
-                    # Приоритет: itag 140 (m4a AAC — идеальная перемотка и мгновенный старт в Qt/FFmpeg),
-                    # затем itag 251 (Opus 160kbps), затем itag 18 (MP4 AAC)
-                    if self.audio_quality == "compatibility":
-                        rank = 300 if itag == "18" else (260 if itag == "140" else (200 if is_audio_only else 100))
-                    elif self.audio_quality == "economy":
-                        rank = 280 if itag in ("140", "250", "249") else (220 if itag == "18" else 150)
-                    elif self.audio_quality == "high":
-                        rank = 290 if itag == "251" else (275 if itag == "140" else (200 if is_audio_only else 120))
-                    else:
-                        rank = 295 if itag == "140" else (285 if itag == "251" else (240 if itag == "18" else (200 if is_audio_only else 100)))
-                    audio_candidates.append((rank, bitrate, {
-                        "url": f_url,
-                        "itag": itag,
-                        "ext": ext,
-                        "filesize": clen,
-                        "ua": spec["ua"],
-                    }))
-
-                if not audio_candidates:
-                    continue
-                audio_candidates.sort(key=lambda item: (item[0], item[1]), reverse=True)
-                details = data.get("videoDetails") or {}
-                track_title = str(details.get("title") or self.track.get("title") or "Трек")
+            req_headers, payload = build_innertube_player_request(spec, video_id, visitor_data=visitor_data)
+            data = None
+            for ep_idx, endpoint in enumerate(endpoints):
+                remaining = deadline - time.monotonic()
+                if self._cancel_requested or remaining < 0.2:
+                    return None
                 try:
-                    track_duration = float(details.get("lengthSeconds") or self.track.get("duration") or 0.0)
-                except (TypeError, ValueError):
-                    track_duration = 0.0
-                is_live = bool(details.get("isLiveContent"))
+                    connect_timeout = min(2.0, remaining / 2)
+                    read_timeout = min(3.0, remaining - connect_timeout)
+                    resp = session.post(endpoint, json=payload, headers=req_headers,
+                                        timeout=(connect_timeout, read_timeout))
+                    if resp.status_code != 200:
+                        continue
+                    parsed = resp.json()
+                    if isinstance(parsed, dict):
+                        data = parsed
+                        break
+                except Exception:
+                    if not in_tests and ep_idx == 0:
+                        NetworkManager.instance().mark_direct_failure("youtubei.googleapis.com")
+                        NetworkManager.instance().apply_to_requests_session(session)
+                    continue
 
-                for _, _, cand in audio_candidates[:2]:
-                    remaining = deadline - time.monotonic()
-                    if self._cancel_requested or remaining < 0.2:
-                        return None
-                    stream_headers = {
-                        "User-Agent": cand["ua"],
-                        "Accept": "*/*",
-                    }
-                    proxy_url, proxy_entry = LocalStreamProxy.instance().register_stream(
-                        cand["url"],
-                        headers=stream_headers,
-                        ext=cand["ext"],
-                        protocol="https",
-                        total_size=cand["filesize"],
+            if not isinstance(data, dict):
+                continue
+
+            audio_candidates, hls_manifest_url, status_obj = extract_player_audio_candidates(
+                data,
+                spec["ua"],
+                audio_quality=self.audio_quality,
+                avoid_format_id=self.avoid_format_id,
+            )
+            if status_obj.get("status") != "OK":
+                continue
+
+            details = data.get("videoDetails") or {}
+            track_title = str(details.get("title") or self.track.get("title") or "Трек")
+            try:
+                track_duration = float(details.get("lengthSeconds") or self.track.get("duration") or 0.0)
+            except (TypeError, ValueError):
+                track_duration = 0.0
+            is_live = bool(details.get("isLiveContent"))
+
+            def _try_hls():
+                nonlocal remaining
+                if not hls_manifest_url or self._cancel_requested:
+                    return None
+                rem = deadline - time.monotonic()
+                if rem < 0.3:
+                    return None
+                try:
+                    seg_urls, hls_dur = resolve_hls_segments_from_master(
+                        hls_manifest_url, session, ua=spec["ua"],
+                        timeout=(min(1.5, rem / 2), min(2.0, rem / 2)),
                     )
-                    if self._wait_for_proxy(proxy_entry, timeout=min(1.6, remaining)):
+                    if not seg_urls:
+                        return None
+                    proxy_url, proxy_entry = LocalStreamProxy.instance().register_stream(
+                        hls_manifest_url,
+                        headers={"User-Agent": spec["ua"], "Accept": "*/*"},
+                        ext="m4a",
+                        protocol="hls_m3u8",
+                        fragments=[{"url": u} for u in seg_urls],
+                    )
+                    rem = deadline - time.monotonic()
+                    if self._wait_for_proxy(proxy_entry, timeout=max(0.5, min(2.2, rem))):
                         canonical_url = proxy_entry.canonical_url(proxy_url)
-                        remote_host = QUrl(cand["url"]).host() or "googlevideo.com"
+                        remote_host = QUrl(seg_urls[0]).host() or "googlevideo.com"
                         return {
                             "playback_url": canonical_url,
                             "title": track_title,
-                            "duration": track_duration,
+                            "duration": track_duration or hls_dur,
                             "is_live": is_live,
-                            "format_id": cand["itag"],
-                            "protocol": "https",
+                            "format_id": "234",
+                            "protocol": "hls",
                             "remote_host": remote_host,
                         }
                     proxy_entry.close()
-            except Exception:
-                continue
+                except Exception:
+                    pass
+                return None
+
+            # Если ранее сработала отсечка 1 МиБ, для VISIONOS сразу берём HLS itag 234
+            if prefer_hls and spec["key"] == "visionos" and hls_manifest_url:
+                hls_res = _try_hls()
+                if hls_res is not None:
+                    return hls_res
+
+            for _, _, cand in audio_candidates[:2]:
+                remaining = deadline - time.monotonic()
+                if self._cancel_requested or remaining < 0.2:
+                    return None
+                stream_headers = {
+                    "User-Agent": cand["ua"],
+                    "Accept": "*/*",
+                }
+                proxy_url, proxy_entry = LocalStreamProxy.instance().register_stream(
+                    cand["url"],
+                    headers=stream_headers,
+                    ext=cand["ext"],
+                    protocol="https",
+                    backup_urls=cand.get("backup_urls") or None,
+                    total_size=cand["filesize"],
+                )
+                if self._wait_for_proxy(proxy_entry, timeout=min(2.0, remaining)):
+                    canonical_url = proxy_entry.canonical_url(proxy_url)
+                    remote_host = QUrl(cand["url"]).host() or "googlevideo.com"
+                    return {
+                        "playback_url": canonical_url,
+                        "title": track_title,
+                        "duration": track_duration,
+                        "is_live": is_live,
+                        "format_id": cand["itag"],
+                        "protocol": "https",
+                        "remote_host": remote_host,
+                    }
+                proxy_entry.close()
+
+            if not prefer_hls and spec["key"] == "visionos" and hls_manifest_url:
+                hls_res = _try_hls()
+                if hls_res is not None:
+                    return hls_res
+
         return None
 
     def _resolve_fast_soundcloud_stream(self):
@@ -9216,6 +9409,62 @@ class SettingsDialog(QDialog):
         self._add_hint(services_layout, "Качество аудио применяется к новым запросам аудиопотока. Уже играющий поток не перезапускается.")
         self._add_scrollable_tab(tabs, services, "Сервисы")
 
+        # ------------------ Сеть и обход без VPN ------------------
+        network = QWidget()
+        network.setObjectName("settingsNetwork")
+        net_layout = QVBoxLayout(network)
+        net_layout.setContentsMargins(15, 19, 15, 16)
+        net_layout.setSpacing(13)
+        self._add_group_label(net_layout, "СЕТЬ, ПРОКСИ И РАБОТА БЕЗ VPN")
+        self._add_hint(
+            net_layout,
+            "Режим «Авто» или «Обход замедления» использует встроенный локальный прокси с фрагментацией TLS ClientHello, "
+            "DNS-over-HTTPS и переключением серверов googlevideo (как в ytm-rs) — внешние программы не требуются."
+        )
+        cur_net_mode = str(getattr(player, "network_mode", "auto") or "auto")
+        self.network_mode = MenuChoice(
+            [
+                ("Авто (прямой + обход DPI)", "auto"),
+                ("Обход замедления (без VPN)", "dpi_bypass"),
+                ("Системный прокси", "system"),
+                ("Прямое подключение", "off"),
+                ("Свой прокси (HTTP / SOCKS5)", "custom"),
+            ],
+            cur_net_mode,
+            width=255,
+        )
+        net_layout.addLayout(self._form_row("Режим сети", self.network_mode))
+
+        self.network_proxy_edit = QLineEdit(str(getattr(player, "network_custom_proxy", "") or ""))
+        self.network_proxy_edit.setObjectName("settingsPathField")
+        self.network_proxy_edit.setPlaceholderText("socks5://127.0.0.1:1080 или http://user:pass@host:port")
+        self.network_proxy_edit.setEnabled(cur_net_mode == "custom")
+        self.network_mode.valueChanged.connect(
+            lambda val: self.network_proxy_edit.setEnabled(str(val) == "custom")
+        )
+        net_layout.addLayout(self._form_row("Адрес прокси", self.network_proxy_edit))
+
+        self.network_doh = QCheckBox("Использовать DNS-over-HTTPS (DoH 1.1.1.1 / 8.8.8.8) против подмены DNS")
+        self.network_doh.setChecked(bool(getattr(player, "network_use_doh", True)))
+        net_layout.addWidget(self.network_doh)
+
+        net_test_row = QHBoxLayout()
+        net_test_row.setSpacing(10)
+        self.network_test_btn = QPushButton("Проверить подключение")
+        self.network_test_btn.setObjectName("settingsPicker")
+        self.network_test_btn.clicked.connect(self._test_network_settings)
+        self.network_status_label = QLabel(
+            "Статус: встроенный обход активен" if NetworkManager.instance().is_dpi_bypass_active()
+            else "Статус: готово к проверке"
+        )
+        self.network_status_label.setObjectName("settingsHint")
+        self.network_status_label.setWordWrap(True)
+        net_test_row.addWidget(self.network_test_btn, 0)
+        net_test_row.addWidget(self.network_status_label, 1)
+        net_layout.addLayout(net_test_row)
+        net_layout.addStretch(1)
+        self._add_scrollable_tab(tabs, network, "Сеть")
+
         buttons = QHBoxLayout()
         buttons.addStretch(1)
         cancel = QPushButton("Отмена")
@@ -9239,6 +9488,7 @@ class SettingsDialog(QDialog):
             QWidget#settingsGeneral,
             QWidget#settingsPlayback,
             QWidget#settingsServices,
+            QWidget#settingsNetwork,
             QWidget#settingsBackground {
                 background-color: #151A22;
             }
@@ -9309,7 +9559,7 @@ class SettingsDialog(QDialog):
                 QDialog#settingsDialog { background: #F2F5F9; color: #18202A; }
                 QWidget { color: #18202A; }
                 QWidget#settingsGeneral, QWidget#settingsPlayback, QWidget#settingsServices,
-                QWidget#settingsBackground, QTabWidget#settingsTabs::pane {
+                QWidget#settingsNetwork, QWidget#settingsBackground, QTabWidget#settingsTabs::pane {
                     background: #FFFFFF; border-color: #D8E0EA;
                 }
                 QLabel#wallpaperPreview { background: #EAF0F6; border-color: #D5DEE8; color: #58667A; }
@@ -9464,8 +9714,47 @@ class SettingsDialog(QDialog):
             row.addWidget(widget_or_layout, 0)
         return row
 
+    def _test_network_settings(self):
+        mode = str(self.network_mode.currentData() or "auto")
+        proxy_raw = str(self.network_proxy_edit.text() or "").strip()
+        use_doh = self.network_doh.isChecked()
+        self.network_test_btn.setEnabled(False)
+        self.network_status_label.setText("Проверяю подключение к YouTube…")
+
+        class _ProbeThread(QThread):
+            done = pyqtSignal(bool, str)
+
+            def run(probe_self):
+                ok, msg, _ = NetworkManager.instance().test_settings(
+                    mode=mode, custom_proxy=proxy_raw, use_doh=use_doh
+                )
+                probe_self.done.emit(ok, msg)
+
+        probe = _ProbeThread(self)
+        self._network_probe_thread = probe
+
+        def _finish(ok, msg):
+            self.network_test_btn.setEnabled(True)
+            self.network_status_label.setText(("✓ " if ok else "✕ ") + msg)
+
+        probe.done.connect(_finish)
+        probe.finished.connect(probe.deleteLater)
+        probe.start()
+
     def save_changes(self):
         player = self.player_window
+        net_mode = str(self.network_mode.currentData() or "auto")
+        net_proxy = str(self.network_proxy_edit.text() or "").strip()
+        if net_mode == "custom":
+            try:
+                net_proxy = parse_proxy_url(net_proxy)
+            except ProxyConfigError as err:
+                self.network_status_label.setText("✕ " + str(err))
+                tabs = self.findChild(QTabWidget, "settingsTabs")
+                if tabs is not None:
+                    tabs.setCurrentIndex(tabs.count() - 1)
+                return
+
         if self.wallpaper_dirty and not player.set_wallpaper_image(self.wallpaper_draft):
             self.wallpaper_message.setText("Не удалось сохранить фон. Проверь свободное место и попробуй снова.")
             return
@@ -9486,6 +9775,15 @@ class SettingsDialog(QDialog):
         player.refresh_repeat_button()
         player.shuffle_button.setChecked(self.shuffle.isChecked())
         player.autoplay_playlists = self.autoplay_playlists.isChecked()
+        player.network_mode = net_mode
+        player.network_custom_proxy = net_proxy
+        player.network_use_doh = self.network_doh.isChecked()
+        NetworkManager.instance().configure(
+            mode=player.network_mode,
+            custom_proxy=player.network_custom_proxy,
+            use_doh=player.network_use_doh,
+        )
+        NetworkManager.instance().apply_to_qt_network_manager(getattr(player, "network_manager", None))
         start_appimage_update = False
         if LINUX_APPIMAGE:
             enabled = self.auto_download_appimage.isChecked()
@@ -9613,11 +9911,22 @@ class DownloadWorker(QThread):
                         self.progress.emit(min(100, int(status.get("downloaded_bytes", 0) * 100 / total)))
             options = {**yt_dlp_tls_options(), "format": "bestaudio/best", "outtmpl": str(folder / (stem + ".%(ext)s")),
                        "noplaylist": True, "quiet": True, "no_warnings": True, "progress_hooks": [hook]}
-            with YoutubeDL(options) as ydl:
-                info = ydl.extract_info(url, download=True)
-                if not info:
-                    raise RuntimeError("yt-dlp не вернул файл")
-                path = Path(ydl.prepare_filename(info))
+            try:
+                with YoutubeDL(options) as ydl:
+                    info = ydl.extract_info(url, download=True)
+                    if not info:
+                        raise RuntimeError("yt-dlp не вернул файл")
+                    path = Path(ydl.prepare_filename(info))
+            except Exception:
+                if NetworkManager.instance().mark_direct_failure("www.youtube.com"):
+                    retry_opts = {**options, **NetworkManager.instance().yt_dlp_proxy_options(force_relay=True)}
+                    with YoutubeDL(retry_opts) as ydl:
+                        info = ydl.extract_info(url, download=True)
+                        if not info:
+                            raise RuntimeError("yt-dlp не вернул файл")
+                        path = Path(ydl.prepare_filename(info))
+                else:
+                    raise
             if not path.is_file():
                 candidates = [
                     p for p in folder.iterdir()
@@ -10225,6 +10534,16 @@ class MusicPlayer(QMainWindow):
         self.audio_quality = str(self.settings.value("audio_quality", "auto") or "auto")
         if self.audio_quality not in ("auto", "high", "economy", "compatibility"):
             self.audio_quality = "auto"
+        self.network_mode = str(self.settings.value("network_mode", "auto") or "auto").strip().lower()
+        if self.network_mode not in NETWORK_MODES:
+            self.network_mode = "auto"
+        self.network_custom_proxy = str(self.settings.value("network_custom_proxy", "") or "").strip()
+        self.network_use_doh = self.settings.value("network_use_doh", True, type=bool)
+        NetworkManager.instance().configure(
+            mode=self.network_mode,
+            custom_proxy=self.network_custom_proxy,
+            use_doh=self.network_use_doh,
+        )
         self.minimize_to_tray = self.settings.value("minimize_to_tray", True, type=bool)
         self.hide_on_minimize = self.settings.value("hide_on_minimize", False, type=bool)
         self._force_exit = False
@@ -10488,6 +10807,7 @@ class MusicPlayer(QMainWindow):
         # Обложки кэшируются в памяти (LRU) и на диске между запусками.
         # Это сокращает повторные HTTP-запросы при открытии больших библиотек.
         self.network_manager = QNetworkAccessManager(self)
+        NetworkManager.instance().apply_to_qt_network_manager(self.network_manager)
         self.image_disk_cache = QNetworkDiskCache(self)
         try:
             image_cache_dir = app_cache_directory() / "images"
@@ -12858,6 +13178,9 @@ class MusicPlayer(QMainWindow):
         self.settings.setValue("youtube_cookie_file", self.youtube_cookie_file)
         self.settings.setValue("youtube_auth_mode", self.youtube_auth_mode)
         self.settings.setValue("youtube_auth_browser", self.youtube_auth_browser)
+        self.settings.setValue("network_mode", self.network_mode)
+        self.settings.setValue("network_custom_proxy", self.network_custom_proxy)
+        self.settings.setValue("network_use_doh", self.network_use_doh)
         self.settings.sync()
         self.save_playback_session()
 
