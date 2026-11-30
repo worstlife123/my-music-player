@@ -9025,6 +9025,7 @@ class SettingsDialog(QDialog):
         self.update_status_label = QLabel(status_txt, general)
         self.update_status_label.setObjectName("settingsHint")
         self.update_status_label.setWordWrap(True)
+        self.update_status_label.setVisible(bool(status_txt))
         general_layout.addWidget(self.update_status_label)
         upd_btn_row = QHBoxLayout()
         upd_btn_row.setSpacing(8)
@@ -9069,7 +9070,7 @@ class SettingsDialog(QDialog):
             general_layout,
             "Шрифт Inter включён в плеер. Устанавливать его в Windows не нужно."
         )
-        tabs.addTab(general, "Общие")
+        self._add_scrollable_tab(tabs, general, "Общие")
 
         # Wallpaper changes are drafts until Save; Cancel leaves the player untouched.
         self.wallpaper_dirty = False
@@ -9110,7 +9111,7 @@ class SettingsDialog(QDialog):
         background_layout.addWidget(self.wallpaper_message)
         background_layout.addStretch(1)
         self.update_wallpaper_preview()
-        tabs.addTab(background, "Фон")
+        self._add_scrollable_tab(tabs, background, "Фон")
 
         # ------------------ Воспроизведение ------------------
         playback = QWidget()
@@ -9171,7 +9172,7 @@ class SettingsDialog(QDialog):
             "Нажми на значение, чтобы выбрать готовый вариант. "
             "На громкости также работает клик по шкале."
         )
-        tabs.addTab(playback, "Воспроизведение")
+        self._add_scrollable_tab(tabs, playback, "Воспроизведение")
 
         # ------------------ Сервисы ------------------
         services = QWidget()
@@ -9213,7 +9214,7 @@ class SettingsDialog(QDialog):
         )
         services_layout.addStretch(1)
         self._add_hint(services_layout, "Качество аудио применяется к новым запросам аудиопотока. Уже играющий поток не перезапускается.")
-        tabs.addTab(services, "Сервисы")
+        self._add_scrollable_tab(tabs, services, "Сервисы")
 
         buttons = QHBoxLayout()
         buttons.addStretch(1)
@@ -9438,6 +9439,14 @@ class SettingsDialog(QDialog):
         lbl.setObjectName("settingsHint")
         lbl.setWordWrap(True)
         layout.addWidget(lbl)
+
+    @staticmethod
+    def _add_scrollable_tab(tabs, page, title):
+        scroll = QScrollArea()
+        scroll.setFrameShape(QFrame.Shape.NoFrame)
+        scroll.setWidgetResizable(True)
+        scroll.setWidget(page)
+        tabs.addTab(scroll, title)
 
     @staticmethod
     def _form_row(label, widget_or_layout):

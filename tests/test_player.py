@@ -114,6 +114,40 @@ class PlayerChanges(unittest.TestCase):
         self.w.play_track(track, -1)
         wait_for(lambda: self.w.requested_track is None and self.w.current_track is not None and self.w.current_track['url'] == track['url'])
 
+    def test_appimage_settings_controls_keep_their_height_in_compact_dialog(self):
+        with patch.object(m, "LINUX_APPIMAGE", True):
+            dialog = m.SettingsDialog(self.w)
+            dialog.show()
+            try:
+                tabs = dialog.findChild(m.QTabWidget, "settingsTabs")
+                save = dialog.findChild(m.QPushButton, "settingsSave")
+                download_controls = (dialog.download_dir_field, dialog.download_dir_choose,
+                                     dialog.download_dir_open, dialog.download_dir_reset)
+                update_controls = (dialog.auto_download_appimage, dialog.check_update_btn, dialog.github_releases_btn)
+                for width, height in ((680, 620), (630, 560)):
+                    with self.subTest(width=width, height=height):
+                        dialog.resize(width, height)
+                        app.processEvents()
+                        for control in download_controls + update_controls:
+                            self.assertGreaterEqual(control.height(), control.sizeHint().height())
+                        page = tabs.currentWidget()
+                        scroll = page.verticalScrollBar()
+                        self.assertGreater(scroll.maximum(), 0)
+                        self.assertEqual(page.horizontalScrollBar().maximum(), 0)
+                        save_position = save.pos()
+                        scroll.setValue(scroll.maximum())
+                        for control in update_controls:
+                            rect = m.QRect(control.mapTo(page.viewport(), m.QPoint()), control.size())
+                            self.assertTrue(page.viewport().rect().contains(rect))
+                        self.assertTrue(save.isVisible())
+                        self.assertEqual(save.pos(), save_position)
+                with patch.object(self.w, "check_for_updates") as check:
+                    QTest.mouseClick(dialog.check_update_btn, m.Qt.MouseButton.LeftButton)
+                    app.processEvents()
+                    check.assert_called_once_with(manual=True)
+            finally:
+                dialog.close()
+
     def test_appimage_auto_download_waits_for_apply_and_keeps_music_playing(self):
         w = self.w
         self.start(self.local_track("updating-appimage"))
