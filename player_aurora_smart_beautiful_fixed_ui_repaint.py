@@ -25,14 +25,15 @@ import unicodedata
 import configparser
 from uuid import uuid4
 from collections import deque, OrderedDict
+from dataclasses import dataclass
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 from socketserver import ThreadingMixIn
-from tempfile import TemporaryFile
+from tempfile import NamedTemporaryFile, TemporaryFile
 from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qs, quote, quote_plus, urljoin, urlsplit, urlunsplit
-from urllib.request import HTTPSHandler, Request, build_opener
+from urllib.request import HTTPRedirectHandler, HTTPSHandler, Request, build_opener
 
 try:
     import requests
@@ -90,6 +91,7 @@ from PyQt6.QtGui import (
     QShortcut, QKeySequence, QBrush, QColor, QFont, QFontDatabase, QLinearGradient,
     QPainter, QPen, QPixmap, QPalette, QIcon, QPolygonF, QPainterPath, QDesktopServices, QFontMetrics, QRadialGradient, QImageReader, QImage, QDrag,
 )
+from PyQt6.QtCore import QLockFile
 from PyQt6.QtNetwork import QNetworkAccessManager, QNetworkRequest, QNetworkDiskCache
 from PyQt6.QtMultimedia import QAudioOutput, QMediaPlayer
 from PyQt6.QtWidgets import (
@@ -110,6 +112,9 @@ APP_VERSION = "0.2.0"
 GITHUB_REPO = "worstlife123/my-music-player"
 LINUX_APPIMAGE = sys.platform == "linux" and getattr(sys, "frozen", False)
 APPIMAGE_RELEASE_URL = f"https://github.com/{GITHUB_REPO}/releases/tag/linux-appimage"
+APPIMAGE_ASSET = "AuroraMusicPlayer-x86_64.AppImage"
+APPIMAGE_RELEASE_API = f"https://api.github.com/repos/{GITHUB_REPO}/releases/tags/linux-appimage"
+APPIMAGE_DOWNLOAD_URL = f"https://github.com/{GITHUB_REPO}/releases/download/linux-appimage/{APPIMAGE_ASSET}"
 
 
 APP_USER_MODEL_ID = "AuroraLocal.MusicPlayer"
@@ -5828,6 +5833,187 @@ def _detect_github_repo(default_repo=GITHUB_REPO):
     return str(default_repo or GITHUB_REPO).strip()
 
 
+@dataclass(frozen=True)
+class AppImageUpdate:
+    target: Path
+    target_stamp: tuple
+    staged: Path
+    size: int
+    digest: str
+
+
+class AppImageHttpsRedirect(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        if urlsplit(newurl).scheme != "https":
+            raise OSError("GitHub перенаправил загрузку на адрес без HTTPS.")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+class AppImageUpdateWorker(QThread):
+    """Готовит проверенную сборку отдельно от запущенного AppImage."""
+    completed = pyqtSignal(object)
+    failed = pyqtSignal(str)
+    progress_changed = pyqtSignal(int)
+    COPY_BLOCK_SIZE = 1024 * 1024
+
+    def __init__(self, path, cache_dir, parent=None, *, update=None):
+        super().__init__(parent)
+        self.path = Path(path)
+        self.cache_dir = Path(cache_dir)
+        self.update = update
+        self._cancel_requested = False
+
+    def cancel(self):
+        self._cancel_requested = True
+
+    def _check_cancelled(self):
+        if self._cancel_requested:
+            raise InterruptedError("Обновление отменено.")
+
+    @staticmethod
+    def _stamp(info):
+        return (info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
+
+    @staticmethod
+    def _is_appimage(header):
+        return header.startswith(b"\x7fELF") and header[8:11] == b"AI\x02"
+
+    def _release_asset(self, opener):
+        request = Request(APPIMAGE_RELEASE_API, headers={
+            "User-Agent": f"AuroraMusicPlayer/{APP_VERSION}",
+            "Accept": "application/vnd.github+json",
+        })
+        with opener.open(request, timeout=6) as response:
+            release = json.loads(response.read(256 * 1024))
+        self._check_cancelled()
+        for asset in release.get("assets", []):
+            if (asset.get("name") != APPIMAGE_ASSET or asset.get("state") != "uploaded"
+                    or asset.get("browser_download_url") != APPIMAGE_DOWNLOAD_URL):
+                continue
+            checksum = re.fullmatch(r"sha256:([a-fA-F0-9]{64})", str(asset.get("digest")))
+            size = asset.get("size")
+            if checksum is not None and isinstance(size, int) and size >= 11:
+                return size, checksum[1].lower()
+        raise ValueError("На GitHub пока нет готового AppImage с контрольной суммой.")
+
+    def _matches(self, stream, size, digest):
+        if os.fstat(stream.fileno()).st_size != size:
+            return False
+        stream.seek(0)
+        checksum = hashlib.sha256()
+        for block in iter(lambda: stream.read(self.COPY_BLOCK_SIZE), b""):
+            self._check_cancelled()
+            checksum.update(block)
+        return checksum.hexdigest() == digest
+
+    def _write_verified(self, source, destination, size, digest, *, target_stamp=None, mode=None):
+        # A temporary file on the same filesystem lets replace publish a complete file at once.
+        temporary = NamedTemporaryFile(dir=destination.parent, prefix=".aurora-update-",
+                                       suffix=".part", delete=False)
+        try:
+            with temporary:
+                checksum = hashlib.sha256()
+                copied = 0
+                last_percent = 0
+                while True:
+                    self._check_cancelled()
+                    block = source.read1(self.COPY_BLOCK_SIZE)
+                    if not block:
+                        break
+                    if copied + len(block) > size:
+                        raise ValueError("Размер загруженного AppImage отличается от указанного на GitHub.")
+                    checksum.update(block)
+                    if temporary.write(block) != len(block):
+                        raise OSError("Не удалось записать файл обновления целиком.")
+                    copied += len(block)
+                    if target_stamp is None:
+                        percent = min(99, copied * 100 // size)
+                        if percent > last_percent:
+                            self.progress_changed.emit(percent)
+                            last_percent = percent
+                if copied != size or checksum.hexdigest() != digest:
+                    raise ValueError("Проверка SHA-256 не прошла. Попробуй скачать обновление ещё раз.")
+                temporary.seek(0)
+                if not self._is_appimage(temporary.read(11)):
+                    raise ValueError("GitHub вернул файл в неподдерживаемом формате AppImage.")
+                if mode is not None:
+                    os.fchmod(temporary.fileno(), mode)
+                os.fsync(temporary.fileno())
+            self._check_cancelled()
+            if target_stamp is not None and self._stamp(destination.lstat()) != target_stamp:
+                raise OSError("Текущий AppImage изменился. Проверь обновления ещё раз.")
+            os.replace(temporary.name, destination)
+        finally:
+            Path(temporary.name).unlink(missing_ok=True)
+
+    def _prepare(self):
+        target = self.path.resolve(strict=True)
+        if not target.is_file():
+            raise OSError("Не удалось найти файл запущенного AppImage.")
+        opener = build_opener(HTTPSHandler(context=_create_stream_ssl_context()), AppImageHttpsRedirect())
+        size, digest = self._release_asset(opener)
+        with target.open("rb") as installed:
+            if not self._is_appimage(installed.read(11)):
+                raise ValueError("Не удалось определить формат запущенного AppImage.")
+            target_stamp = self._stamp(os.fstat(installed.fileno()))
+            if self._matches(installed, size, digest):
+                return None
+
+        staged = self.cache_dir.resolve() / "pending.AppImage"
+        if staged == target:
+            staged = staged.with_name("next.AppImage")
+        update = AppImageUpdate(target, target_stamp, staged, size, digest)
+        if staged.is_file():
+            with staged.open("rb") as cached:
+                if self._is_appimage(cached.read(11)) and self._matches(cached, size, digest):
+                    return update
+
+        request = Request(APPIMAGE_DOWNLOAD_URL, headers={
+            "User-Agent": f"AuroraMusicPlayer/{APP_VERSION}",
+            "Accept": "application/octet-stream",
+        })
+        self._check_cancelled()
+        with opener.open(request, timeout=6) as response:
+            self._write_verified(response, staged, size, digest)
+        return update
+
+    def _apply(self):
+        update = self.update
+        current = update.target.lstat()
+        if self._stamp(current) != update.target_stamp:
+            raise OSError("Текущий AppImage изменился. Проверь обновления ещё раз.")
+        with update.staged.open("rb") as staged:
+            self._write_verified(staged, update.target, update.size, update.digest,
+                                 target_stamp=update.target_stamp, mode=current.st_mode & 0o777)
+        try:
+            update.staged.unlink(missing_ok=True)
+        except OSError:
+            logging.getLogger("aurora").warning("Не удалось очистить кэш обновления AppImage.")
+
+    def run(self):
+        lock = QLockFile(str(self.cache_dir / "update.lock"))
+        lock.setStaleLockTime(0)
+        try:
+            self._check_cancelled()
+            self.cache_dir.mkdir(parents=True, exist_ok=True)
+            if not lock.tryLock(0):
+                raise OSError("Не удалось получить доступ к обновлению. Возможно, его загружает другое окно Aurora.")
+            try:
+                if self.update is not None:
+                    self._apply()
+                    ready = None
+                else:
+                    ready = self._prepare()
+            finally:
+                lock.unlock()
+        except Exception as error:
+            if not self._cancel_requested:
+                self.failed.emit(str(error))
+        else:
+            if not self._cancel_requested:
+                self.completed.emit(ready)
+
+
 class AppUpdateCheckerWorker(QThread):
     """Проверяет наличие новой версии и готового .exe в GitHub Releases, ветке main и локальном git."""
     update_checked = pyqtSignal(dict)
@@ -8822,40 +9008,59 @@ class SettingsDialog(QDialog):
         self._add_hint(general_layout, "Очередь открывается по кнопке ≡ внизу плеера. Для выхода используй меню значка в трее.")
         general_layout.addSpacing(4)
         self._add_group_label(general_layout, "ОБНОВЛЕНИЕ ПРИЛОЖЕНИЯ (GITHUB)")
-        upd_info = getattr(player, "_available_update_info", None) or {}
-        has_upd = bool(upd_info.get("is_newer"))
-        latest_ver = str(upd_info.get("latest_version") or APP_VERSION)
-        status_txt = (
-            f"⚠ Доступна новая версия v{latest_ver} (текущая: v{APP_VERSION})!"
-            if has_upd
-            else f"Текущая версия: v{APP_VERSION} · проверка релизов GitHub"
-        )
+        if LINUX_APPIMAGE:
+            self.auto_download_appimage = QCheckBox("Автоматически скачивать обновления AppImage при запуске")
+            self.auto_download_appimage.setChecked(player.auto_download_appimage)
+            general_layout.addWidget(self.auto_download_appimage)
+            status_txt = player._appimage_update_status
+        else:
+            upd_info = getattr(player, "_available_update_info", None) or {}
+            has_upd = bool(upd_info.get("is_newer"))
+            latest_ver = str(upd_info.get("latest_version") or APP_VERSION)
+            status_txt = (
+                f"⚠ Доступна новая версия v{latest_ver} (текущая: v{APP_VERSION})!"
+                if has_upd
+                else f"Текущая версия: v{APP_VERSION} · проверка релизов GitHub"
+            )
         self.update_status_label = QLabel(status_txt, general)
         self.update_status_label.setObjectName("settingsHint")
         self.update_status_label.setWordWrap(True)
         general_layout.addWidget(self.update_status_label)
         upd_btn_row = QHBoxLayout()
         upd_btn_row.setSpacing(8)
-        self.check_update_btn = QPushButton("Проверить обновления", general)
+        if LINUX_APPIMAGE:
+            if player._appimage_update is not None:
+                self.check_update_btn = QPushButton("Применить обновление", general)
+                action = player.on_update_button_clicked
+            else:
+                self.check_update_btn = QPushButton("Проверить и скачать", general)
+                action = lambda: player.check_for_updates(manual=True)
+            self.check_update_btn.clicked.connect(
+                lambda: self._defer_service_action(action)
+            )
+        else:
+            self.check_update_btn = QPushButton("Проверить обновления", general)
+            self.check_update_btn.clicked.connect(
+                lambda: self._defer_service_action(lambda: player.check_for_updates(manual=True))
+            )
+            self.install_update_btn = QPushButton(
+                f"⬇ Обновить до v{latest_ver}" if has_upd else "⬇ Обновить с GitHub",
+                general,
+            )
+            self.install_update_btn.setObjectName("settingsPicker")
+            self.install_update_btn.clicked.connect(
+                lambda: self._defer_service_action(player.on_update_button_clicked)
+            )
         self.check_update_btn.setObjectName("settingsPicker")
-        self.install_update_btn = QPushButton(
-            f"⬇ Обновить до v{latest_ver}" if has_upd else "⬇ Обновить с GitHub",
-            general,
-        )
-        self.install_update_btn.setObjectName("settingsPicker")
         self.github_releases_btn = QPushButton("Открыть GitHub Releases ↗", general)
         self.github_releases_btn.setObjectName("settingsPicker")
-        self.check_update_btn.clicked.connect(
-            lambda: self._defer_service_action(lambda: player.check_for_updates(manual=True))
-        )
-        self.install_update_btn.clicked.connect(
-            lambda: self._defer_service_action(player.on_update_button_clicked)
-        )
+        release_url = APPIMAGE_RELEASE_URL if LINUX_APPIMAGE else f"https://github.com/{GITHUB_REPO}/releases"
         self.github_releases_btn.clicked.connect(
-            lambda: QDesktopServices.openUrl(QUrl(f"https://github.com/{GITHUB_REPO}/releases"))
+            lambda: QDesktopServices.openUrl(QUrl(release_url))
         )
         upd_btn_row.addWidget(self.check_update_btn, 0)
-        upd_btn_row.addWidget(self.install_update_btn, 0)
+        if not LINUX_APPIMAGE:
+            upd_btn_row.addWidget(self.install_update_btn, 0)
         upd_btn_row.addWidget(self.github_releases_btn, 0)
         upd_btn_row.addStretch(1)
         general_layout.addLayout(upd_btn_row)
@@ -9272,9 +9477,16 @@ class SettingsDialog(QDialog):
         player.refresh_repeat_button()
         player.shuffle_button.setChecked(self.shuffle.isChecked())
         player.autoplay_playlists = self.autoplay_playlists.isChecked()
+        start_appimage_update = False
+        if LINUX_APPIMAGE:
+            enabled = self.auto_download_appimage.isChecked()
+            start_appimage_update = enabled and not player.auto_download_appimage
+            player.auto_download_appimage = enabled
         player.apply_styles()
         player.save_preferences()
         self.accept()
+        if start_appimage_update:
+            QTimer.singleShot(0, player.check_for_updates)
 
 
 class Toast(QLabel):
@@ -10298,6 +10510,10 @@ class MusicPlayer(QMainWindow):
         self._update_checker_worker = None
         self._update_installer_worker = None
         self._update_banner_dismissed = False
+        self.auto_download_appimage = self.settings.value("auto_download_appimage", False, type=bool)
+        self._appimage_update_worker = None
+        self._appimage_update = None
+        self._appimage_update_status = ""
         self.build_ui()
         self.rebuild_start_cards()
         self.sort_button.hide()
@@ -10322,7 +10538,7 @@ class MusicPlayer(QMainWindow):
         if (os.environ.get("QT_QPA_PLATFORM") != "offscreen"
                 and _SMOKE_DIRECTORY is None
                 and "unittest" not in sys.modules):
-            if not LINUX_APPIMAGE:
+            if not LINUX_APPIMAGE or self.auto_download_appimage:
                 self._startup_update_timer.start(3200)
             if self.supermix_cover_url or self.youtube_mix_covers:
                 QTimer.singleShot(250, self._update_supermix_cover)
@@ -10531,7 +10747,7 @@ class MusicPlayer(QMainWindow):
         self.sidebar_divider.setFixedHeight(1)
         side_layout.addWidget(self.sidebar_divider)
         update_button = QPushButton(
-            "↓ Скачать AppImage" if LINUX_APPIMAGE else f"↻ Обновить · v{APP_VERSION}",
+            "↻ Обновить AppImage" if LINUX_APPIMAGE else f"↻ Обновить · v{APP_VERSION}",
             self.sidebar,
         )
         self.sidebar_update_button = update_button
@@ -10540,7 +10756,7 @@ class MusicPlayer(QMainWindow):
         update_button.setMinimumHeight(40)
         update_button.setCursor(Qt.CursorShape.PointingHandCursor)
         update_button.setToolTip(
-            "Открыть страницу сборки Aurora для Linux." if LINUX_APPIMAGE
+            "Проверить и скачать обновление AppImage с GitHub." if LINUX_APPIMAGE
             else "Проверить наличие новой версии на GitHub и обновить приложение"
         )
         update_button.clicked.connect(self.on_update_button_clicked)
@@ -11503,13 +11719,13 @@ class MusicPlayer(QMainWindow):
         self.mini_player_action = self.options_menu.addAction("Мини-плеер поверх окон   Ctrl+M", self.show_mini_player)
         self.options_menu.addAction("Настройки…", self.open_settings)
         self.update_app_action = self.options_menu.addAction(
-            "Скачать AppImage…" if LINUX_APPIMAGE else f"Проверить обновления (v{APP_VERSION})…",
+            "Проверить обновление AppImage…" if LINUX_APPIMAGE else f"Проверить обновления (v{APP_VERSION})…",
             self.on_update_button_clicked,
         )
         self.options_menu.addAction("О программе", self.show_about)
         updates = self.options_menu.addMenu("Готовые версии на GitHub")
         if LINUX_APPIMAGE:
-            updates.addAction("Скачать AppImage…", self.on_update_button_clicked)
+            updates.addAction("Скачать AppImage…", lambda: QDesktopServices.openUrl(QUrl(APPIMAGE_RELEASE_URL)))
         else:
             updates.addAction("Проверить и установить обновление…", self.on_update_button_clicked)
             updates.addAction("Скачать готовый .exe (Releases)", lambda: QDesktopServices.openUrl(
@@ -12261,8 +12477,79 @@ class MusicPlayer(QMainWindow):
                 f"⬇ Обновить до v{latest_ver}…" if has_newer else f"Проверить обновления (v{APP_VERSION})…"
             )
 
+    def _start_appimage_update(self, manual, update=None):
+        if self._force_exit:
+            return
+        if self._appimage_update_worker is not None:
+            if manual:
+                self.show_toast(self._appimage_update_status, 2500)
+            return
+        appimage_path = os.environ.get("APPIMAGE")
+        if not appimage_path:
+            self._appimage_update_status = "Запусти файл AppImage напрямую, чтобы обновить его из Aurora."
+            if manual:
+                self.show_toast(self._appimage_update_status, 4500)
+            return
+        installing = update is not None
+        self._appimage_update_status = "Применяю обновление AppImage…" if installing else "Проверяю обновление на GitHub…"
+        self.sidebar_update_button.setEnabled(False)
+        self.sidebar_update_button.setText("⏳ Обновление…" if installing else "⏳ Проверка…")
+        worker = AppImageUpdateWorker(appimage_path, app_cache_directory() / "appimage_updates", self, update=update)
+        self._appimage_update_worker = worker
+        worker.progress_changed.connect(self._on_appimage_download_progress)
+        worker.completed.connect(lambda ready: self._on_appimage_update_completed(ready, installing, manual))
+        worker.failed.connect(lambda message: self._on_appimage_update_failed(message, manual))
+        worker.finished.connect(self._on_appimage_update_finished)
+        worker.finished.connect(worker.deleteLater)
+        worker.start()
+
+    def _on_appimage_download_progress(self, percent):
+        if not self._force_exit:
+            self._appimage_update_status = f"Скачиваю обновление AppImage · {percent}%"
+            self.sidebar_update_button.setText(f"⏳ Загрузка · {percent}%")
+
+    def _on_appimage_update_completed(self, ready, installing, manual):
+        if self._force_exit:
+            return
+        self._appimage_update = ready
+        if installing:
+            self._appimage_update_status = "Обновление применено. Новая версия откроется при следующем запуске Aurora."
+        elif ready is not None:
+            self._appimage_update_status = "Обновление скачано и проверено. Нажми «Применить обновление»."
+        else:
+            self._appimage_update_status = "Файл AppImage уже актуален."
+        if manual or ready is not None:
+            self.show_toast(self._appimage_update_status, 5000)
+
+    def _on_appimage_update_failed(self, message, manual):
+        if self._force_exit:
+            return
+        self._appimage_update = None
+        self._appimage_update_status = "Не удалось обновить AppImage. " + message
+        logging.getLogger("aurora").warning("%s", self._appimage_update_status)
+        if manual:
+            self.show_toast(self._appimage_update_status, 6000)
+
+    def _on_appimage_update_finished(self):
+        self._appimage_update_worker = None
+        if self._force_exit:
+            return
+        ready = self._appimage_update is not None
+        button = self.sidebar_update_button
+        button.setEnabled(True)
+        button.setText("↓ Применить обновление" if ready else "↻ Обновить AppImage")
+        button.setToolTip(self._appimage_update_status)
+        button.setProperty("has_update", ready)
+        button.style().unpolish(button)
+        button.style().polish(button)
+        self.update_app_action.setText("Применить обновление AppImage…" if ready else "Проверить обновление AppImage…")
+
     def check_for_updates(self, manual=False):
         if self._force_exit:
+            return
+        if LINUX_APPIMAGE:
+            if manual or self.auto_download_appimage:
+                self._start_appimage_update(manual)
             return
         if self._update_checker_worker is not None and self._update_checker_worker.isRunning():
             if manual:
@@ -12309,7 +12596,7 @@ class MusicPlayer(QMainWindow):
 
     def on_update_button_clicked(self):
         if LINUX_APPIMAGE:
-            QDesktopServices.openUrl(QUrl(APPIMAGE_RELEASE_URL))
+            self._start_appimage_update(manual=True, update=self._appimage_update)
             return
         if self._update_installer_worker is not None and self._update_installer_worker.isRunning():
             self.show_toast("Скачивание и установка обновления уже выполняются…", 3000)
@@ -12552,6 +12839,8 @@ class MusicPlayer(QMainWindow):
         self.settings.setValue("repeat_mode", self.repeat_mode)
         self.settings.setValue("shuffle", self.shuffle_enabled)
         self.settings.setValue("autoplay_playlists", self.autoplay_playlists)
+        if LINUX_APPIMAGE:
+            self.settings.setValue("auto_download_appimage", self.auto_download_appimage)
         self.settings.setValue("theme", self.theme)
         self.settings.setValue("spotify_theme", self.theme)
         self.settings.setValue("download_dir", self.download_dir)

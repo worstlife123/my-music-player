@@ -1,10 +1,13 @@
 import importlib.util
 import gc
 from contextlib import contextmanager
+import hashlib
+import io
 import json
 import math
 import os
 from pathlib import Path
+import stat
 import struct
 import tempfile
 import threading
@@ -33,6 +36,29 @@ m.configure_application(app)
 app.setStyle('Fusion')
 m.setup_font(app)
 app.setQuitOnLastWindowClosed(False)
+
+
+def appimage_fixture(contents):
+    return bytes.fromhex("7f 45 4c 46 02 01 01 00 41 49 02") + contents
+
+
+def appimage_release_opener(image, *, served=None, digest=True):
+    asset = {
+        "name": m.APPIMAGE_ASSET,
+        "state": "uploaded",
+        "browser_download_url": m.APPIMAGE_DOWNLOAD_URL,
+        "size": len(image),
+        "digest": "sha256:" + hashlib.sha256(image).hexdigest() if digest else None,
+    }
+
+    def open_request(request, *, timeout):
+        if request.full_url == m.APPIMAGE_RELEASE_API:
+            return io.BytesIO(json.dumps({"assets": [asset]}).encode())
+        if request.full_url == m.APPIMAGE_DOWNLOAD_URL:
+            return io.BytesIO(image if served is None else served)
+        raise AssertionError(f"Unexpected URL: {request.full_url}")
+
+    return Mock(open=Mock(side_effect=open_request))
 
 
 def wait_for(predicate, seconds=4):
@@ -87,6 +113,40 @@ class PlayerChanges(unittest.TestCase):
     def start(self, track):
         self.w.play_track(track, -1)
         wait_for(lambda: self.w.requested_track is None and self.w.current_track is not None and self.w.current_track['url'] == track['url'])
+
+    def test_appimage_auto_download_waits_for_apply_and_keeps_music_playing(self):
+        w = self.w
+        self.start(self.local_track("updating-appimage"))
+        active_player = w.player
+        target = self.test_path / "My Aurora.AppImage"
+        original = appimage_fixture(b"original")
+        image = appimage_fixture(b"new")
+        target.write_bytes(original)
+        target.chmod(0o751)
+        opener = appimage_release_opener(image)
+
+        with patch.object(m, "LINUX_APPIMAGE", True), patch.dict(os.environ, {"APPIMAGE": str(target)}), \
+             patch.object(m, "build_opener", return_value=opener):
+            dialog = m.SettingsDialog(w)
+            self.assertFalse(dialog.auto_download_appimage.isChecked())
+            w.check_for_updates()
+            opener.open.assert_not_called()
+            dialog.auto_download_appimage.setChecked(True)
+            dialog.save_changes()
+            wait_for(lambda: w._appimage_update_worker is None and w._appimage_update is not None)
+            self.assertTrue(w.settings.value("auto_download_appimage", type=bool))
+            self.assertEqual(target.read_bytes(), original)
+            staged = w._appimage_update.staged
+            self.assertEqual(staged.read_bytes(), image)
+            self.assertIn("Применить обновление", w.sidebar_update_button.text())
+
+            w.sidebar_update_button.click()
+            wait_for(lambda: w._appimage_update_worker is None)
+            self.assertEqual(target.read_bytes(), image)
+            self.assertEqual(stat.S_IMODE(target.stat().st_mode), 0o751)
+            self.assertFalse(staged.exists())
+            self.assertIs(w.player, active_player)
+            self.assertEqual(active_player.playbackState(), m.QMediaPlayer.PlaybackState.PlayingState)
 
     def test_large_cover_preserves_playback_and_returns_to_likes(self):
         w = self.w
@@ -3531,6 +3591,89 @@ class StreamBuffer(unittest.TestCase):
                     session.return_value.get.assert_called_once()
                     self.assertEqual(session.return_value.get.call_args.args[0],
                                      f'https://example.invalid/full-{protocol}?client_id=fixture')
+
+
+class AppImageUpdates(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory(dir=state.name)
+        self.addCleanup(directory.cleanup)
+        self.target = Path(directory.name) / "Aurora.AppImage"
+        self.cache = self.target.parent / "cache"
+        self.original = appimage_fixture(b"old")
+        self.new = appimage_fixture(b"new")
+        self.target.write_bytes(self.original)
+        self.target.chmod(0o755)
+
+    def test_up_to_date_file_skips_the_download(self):
+        opener = appimage_release_opener(self.original)
+        worker = m.AppImageUpdateWorker(self.target, self.cache)
+        completed = QSignalSpy(worker.completed)
+        with patch.object(m, "build_opener", return_value=opener):
+            worker.run()
+        self.assertEqual(len(completed), 1)
+        self.assertIsNone(completed[0][0])
+        self.assertEqual(opener.open.call_count, 1)
+        self.assertEqual(list(self.cache.iterdir()), [])
+
+    def test_unverified_downloads_do_not_change_installed_or_staged_files(self):
+        attempts = [
+            appimage_release_opener(self.new, digest=False),
+            appimage_release_opener(self.new, served=self.new[:-1]),
+            appimage_release_opener(self.new, served=self.original),
+            appimage_release_opener(b"not an executable"),
+        ]
+        for opener in attempts:
+            with self.subTest(opener=opener):
+                worker = m.AppImageUpdateWorker(self.target, self.cache)
+                failed = QSignalSpy(worker.failed)
+                with patch.object(m, "build_opener", return_value=opener):
+                    worker.run()
+                self.assertEqual(len(failed), 1)
+                self.assertEqual(list(self.cache.iterdir()), [])
+                self.assertEqual(self.target.read_bytes(), self.original)
+
+    def test_cancelled_download_discards_the_partial_file(self):
+        opener = appimage_release_opener(self.new)
+        open_request = opener.open.side_effect
+        worker = m.AppImageUpdateWorker(self.target, self.cache)
+        completed = QSignalSpy(worker.completed)
+
+        class CancelledResponse(io.BytesIO):
+            def read1(self, size):
+                worker.cancel()
+                return super().read1(size)
+
+        def cancel_during_download(request, *, timeout):
+            if request.full_url == m.APPIMAGE_DOWNLOAD_URL:
+                return CancelledResponse(self.new)
+            return open_request(request, timeout=timeout)
+
+        opener.open.side_effect = cancel_during_download
+        with patch.object(m, "build_opener", return_value=opener):
+            worker.run()
+        self.assertEqual(len(completed), 0)
+        self.assertEqual(self.target.read_bytes(), self.original)
+        self.assertEqual(list(self.cache.iterdir()), [])
+
+    def test_staged_file_is_reused_and_rechecked_during_apply(self):
+        opener = appimage_release_opener(self.new)
+        updates = []
+        with patch.object(m, "build_opener", return_value=opener):
+            for _ in range(2):
+                worker = m.AppImageUpdateWorker(self.target, self.cache)
+                worker.completed.connect(updates.append)
+                worker.run()
+        self.assertEqual(len(updates), 2)
+        self.assertEqual(opener.open.call_count, 3)
+        self.assertEqual(updates[0], updates[1])
+        update = updates[0]
+        update.staged.write_bytes(self.original)
+        installer = m.AppImageUpdateWorker(self.target, self.cache, update=update)
+        failed = QSignalSpy(installer.failed)
+        installer.run()
+        self.assertEqual(len(failed), 1)
+        self.assertEqual(list(self.cache.iterdir()), [update.staged])
+        self.assertEqual(self.target.read_bytes(), self.original)
 
 
 class HttpsVerification(unittest.TestCase):
