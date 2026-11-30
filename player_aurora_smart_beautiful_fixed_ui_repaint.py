@@ -4845,6 +4845,7 @@ class StreamWorker(QThread):
     failed = pyqtSignal(str)
 
     YOUTUBE_FAST_BUDGET = 3.0
+    YOUTUBE_BUFFER_START_TIMEOUT = 5.0
     _SOUNDCLOUD_API_SESSION = None
     _SOUNDCLOUD_API_SESSION_LOCK = threading.Lock()
     _SOUNDCLOUD_RESOLVED_TRACKS = {}
@@ -5129,7 +5130,7 @@ class StreamWorker(QThread):
                     entry._cond.wait(timeout=min(0.1, remaining))
         return not self._cancel_requested
 
-    def _try_open_proxy_stream(self, info):
+    def _try_open_proxy_stream(self, info, *, primary_timeout):
         """Пробует открыть основной и альтернативные форматы из info через LocalStreamProxy. Возвращает (playback_url, selected_info, remote_host) или None."""
         stream_url, selected_info = self._select_audio_candidate(info)
         if not stream_url:
@@ -5154,7 +5155,7 @@ class StreamWorker(QThread):
             fragment_base_url=selected_info.get("fragment_base_url"),
             total_size=selected_info.get("filesize") if protocol in ("https", "http") and not selected_info.get("fragments") else None,
         )
-        if self._wait_for_proxy(proxy_entry, timeout=1.8):
+        if self._wait_for_proxy(proxy_entry, timeout=primary_timeout):
             return proxy_entry.canonical_url(proxy_url), selected_info, remote_host
         proxy_entry.close()
 
@@ -5612,7 +5613,7 @@ class StreamWorker(QThread):
                 if self._cancel_requested:
                     return
                 if not playback_url:
-                    raise RuntimeError("Не удалось загрузить аудио YouTube для продолжения трека.")
+                    raise RuntimeError("Не удалось загрузить аудио YouTube для воспроизведения.")
                 self.metadata_ready.emit({
                     "duration": self.track.get("duration") or info.get("duration"),
                     "is_live": False,
@@ -5682,7 +5683,8 @@ class StreamWorker(QThread):
                     and str(stream_url).startswith(("https://", "http://"))
                     and not str(stream_url).startswith(("https://example.invalid", "http://example.invalid", "http://127.0.0.1"))
                     and "sig=PRIVATE" not in str(stream_url)):
-                opened = self._try_open_proxy_stream(info)
+                probe_timeout = self.YOUTUBE_BUFFER_START_TIMEOUT if is_yt else 1.8
+                opened = self._try_open_proxy_stream(info, primary_timeout=probe_timeout)
                 if opened is None and is_yt and not used_auth and not self._cancel_requested:
                     auth_options = self._auth_options()
                     if auth_options:
@@ -5692,7 +5694,7 @@ class StreamWorker(QThread):
                                 if alt_info.get("_type") in ("playlist", "multi_video"):
                                     alt_info = next((e for e in alt_info.get("entries", []) if e), None)
                                 if isinstance(alt_info, dict):
-                                    opened = self._try_open_proxy_stream(alt_info)
+                                    opened = self._try_open_proxy_stream(alt_info, primary_timeout=probe_timeout)
                         except Exception:
                             pass
 
@@ -19700,8 +19702,20 @@ class MusicPlayer(QMainWindow):
         self.stream_target = key
         recovery = self._network_recovery or {}
         download_to_resume = bool(recovery.get("download_to_resume"))
-        self.set_status("Загружаю аудио YouTube, чтобы продолжить с прежней позиции…" if download_to_resume else
-                        "Получаю ссылку на новый трек, предыдущий пока играет…")
+        # If Qt could not start a YouTube stream, the one startup retry uses a
+        # complete temporary file. The old track can keep playing meanwhile.
+        download_after_start_failure = (
+            self.pending_refreshed and self._network_recovery is None
+            and track.get("source") == "youtube" and not track.get("is_live")
+            and not track.get("local_path")
+        )
+        if download_to_resume:
+            self.set_status("Загружаю аудио YouTube, чтобы продолжить с прежней позиции…")
+        elif download_after_start_failure:
+            logging.getLogger("aurora").info("Qt не начал воспроизведение YouTube; загружаю аудио во временный файл.")
+            self.set_status("Загружаю аудио YouTube во временный файл…")
+        else:
+            self.set_status("Получаю ссылку на новый трек, предыдущий пока играет…")
         retrying = self.pending_refreshed or self._network_recovery is not None
         avoid_format = self._stream_details.get(key, {}).get("format_id", "") if retrying else ""
         auth_kwargs = (
@@ -19710,7 +19724,7 @@ class MusicPlayer(QMainWindow):
         )
         worker = StreamWorker(track, self, audio_quality=self.audio_quality, avoid_format_id=avoid_format,
                               resume_position_ms=recovery.get("position", self._requested_start_position),
-                              download_to_resume=download_to_resume,
+                              download_to_resume=download_to_resume or download_after_start_failure,
                               **auth_kwargs)
         self.stream_worker = worker
         self._stream_workers.add(worker)
@@ -20382,6 +20396,7 @@ class MusicPlayer(QMainWindow):
                 return
             track = self.requested_track
             if isinstance(track, dict):
+                self.stream_cache.pop(self._key(track), None)
                 failed_url = str(track.get("url") or "")
                 failed_source = str(track.get("source") or "")
                 for list_widget in (self.source_list, self.youtube_likes_list,
@@ -20394,8 +20409,6 @@ class MusicPlayer(QMainWindow):
                             row.set_loading(False)
             if track and track.get("source") != "local" and not self.pending_refreshed:
                 self.pending_refreshed = True
-                self.stream_cache.pop(self._key(track), None)
-                self.set_status("Поток отклонён Qt. Запрашиваю свежую ссылку…")
                 self.start_stream_extraction(track)
                 return
             failed_track = dict(track or {})
@@ -20409,7 +20422,6 @@ class MusicPlayer(QMainWindow):
             else:
                 recovering = self._network_recovery is not None
                 if recovering:
-                    self.stream_cache.pop(self._key(track), None)
                     self._network_recovery = None
                     self._playback_wanted = False
                     self.playback_watchdog.stop()

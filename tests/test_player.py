@@ -1991,6 +1991,7 @@ class PlayerChanges(unittest.TestCase):
             wait_for(lambda: worker.call_count == 1)
             self.assertEqual(worker.call_args.args, (track, self.w))
             self.assertEqual(worker.call_args.kwargs['avoid_format_id'], '140')
+            self.assertTrue(worker.call_args.kwargs['download_to_resume'])
             self.assertIsNotNone(self.w.requested_track)
             self.w.start_pending_media(m.QUrl('https://example.invalid/refreshed'), 'retry')
             wait_for(lambda: self.w.requested_track is None)
@@ -1998,6 +1999,31 @@ class PlayerChanges(unittest.TestCase):
         self.assertIs(self.w.player, old)
         self.assertEqual(old.playbackState(), m.QMediaPlayer.PlaybackState.PlayingState)
         self.assertFalse(self.w.pending_media_timer.isActive())
+
+    def test_youtube_startup_fallback_plays_download_from_saved_position(self):
+        w = self.w
+        self.start(self.local_track('old-before-download'))
+        old = w.player
+        track = self.youtube_track('slowstart01')
+        track['duration'] = 10
+        cached_audio = m.QUrl.fromLocalFile(self.local_track('startup-downloaded-audio')['url'])
+        stream = 'https://example.invalid/audio.m4a'
+        w.save_stream(track['url'], stream, 'Remote track')
+        slot = w.idle_slot()
+        with patch.object(w, 'ensure_following_track_prepared'), \
+             patch.object(m.StreamWorker, '_extract', side_effect=RuntimeError('Streaming failed')) as extract, \
+             patch.object(m.StreamWorker, '_download_stream_via_ytdlp',
+                          return_value=(cached_audio.toString(), {'duration': 10})) as download:
+            with patch.object(w.players[slot], 'setSource'), patch.object(w.players[slot], 'play'):
+                w.play_track(track, -1, start_position=2400)
+            w.on_pending_media_timeout()
+            self.assertIs(w.player, old)
+            self.assertEqual(old.playbackState(), m.QMediaPlayer.PlaybackState.PlayingState)
+            wait_for(lambda: w.requested_track is None and w.player.source() == cached_audio)
+            extract.assert_not_called()
+            download.assert_called_once()
+        self.assertEqual(w.current_track['url'], track['url'])
+        self.assertGreater(w.player.position(), 2400)
 
     def test_cancelled_prefetch_does_not_block_reselecting_youtube_track(self):
         w = self.w
@@ -3249,6 +3275,46 @@ class NativeSupermix(unittest.TestCase):
 
 
 class YouTubeStartup(unittest.TestCase):
+    def test_youtube_uses_the_stream_when_audio_arrives_after_the_fast_probe(self):
+        from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+        payload = b'a' * 2048
+
+        class DelayedAudio(BaseHTTPRequestHandler):
+            def do_GET(self):
+                time.sleep(2.35)
+                self.send_response(200)
+                self.send_header('Content-Length', str(len(payload)))
+                self.end_headers()
+                try:
+                    self.wfile.write(payload)
+                except OSError:
+                    pass
+
+            def log_message(self, *_):
+                pass
+
+        with ThreadingHTTPServer(('127.0.0.1', 0), DelayedAudio) as cdn:
+            thread = threading.Thread(target=cdn.serve_forever, daemon=True)
+            thread.start()
+            worker = m.StreamWorker({'source': 'youtube', 'url': 'https://music.youtube.com/watch?v=fixture0001'})
+            info = {'url': f'http://localhost:{cdn.server_port}/audio.m4a', 'filesize': len(payload)}
+            ready = QSignalSpy(worker.stream_ready)
+            try:
+                with patch.object(worker, '_extract', return_value=info), \
+                     patch.object(worker, '_is_real_extract', return_value=True), \
+                     patch.object(worker, '_download_stream_via_ytdlp', return_value=(None, None)) as download:
+                    worker.run()
+                self.assertEqual(len(ready), 1)
+                proxy = m.LocalStreamProxy.instance()
+                token = proxy._extract_token_from_url(ready[0][0])
+                self.addCleanup(proxy.discard_stream, token)
+                download.assert_not_called()
+                self.assertEqual(proxy.get_entry(token).read_at(0, len(payload)), payload)
+            finally:
+                cdn.shutdown()
+                thread.join(timeout=3)
+
     def test_unresponsive_direct_requests_share_a_single_budget(self):
         worker = m.StreamWorker({'source': 'youtube', 'url': 'https://www.youtube.com/watch?v=fixture0001'})
         clock = [100.0]
