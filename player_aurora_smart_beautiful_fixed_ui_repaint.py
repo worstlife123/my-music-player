@@ -32,7 +32,7 @@ from pathlib import Path
 from socketserver import ThreadingMixIn
 from tempfile import NamedTemporaryFile, TemporaryFile
 from urllib.error import HTTPError, URLError
-from urllib.parse import parse_qs, quote, quote_plus, urljoin, urlsplit, urlunsplit
+from urllib.parse import parse_qs, quote, quote_plus, unquote, urljoin, urlsplit, urlunsplit
 from urllib.request import HTTPRedirectHandler, HTTPSHandler, Request, build_opener
 
 try:
@@ -3588,8 +3588,12 @@ class SupermixWorker(QThread, YouTubeMusicAuth):
         self._cancelled.set()
 
     @classmethod
+    def _is_personal_supermix(cls, playlist_id, title):
+        names = (*cls.MIX_KEY_ALIASES["supermix"], "supermix")
+        return playlist_id.startswith(cls.MIX_ID_PREFIX) and " ".join(title.casefold().split()) in names
+
+    @classmethod
     def _find_supermix(cls, shelves):
-        supermix_candidates = []
         for shelf in shelves or []:
             if not isinstance(shelf, dict):
                 continue
@@ -3597,17 +3601,9 @@ class SupermixWorker(QThread, YouTubeMusicAuth):
                 if not isinstance(item, dict):
                     continue
                 pid = str(item.get("playlistId") or "").strip()
-                if not (pid.startswith(cls.MIX_ID_PREFIX) or pid.startswith(cls.ALT_MIX_PREFIX)):
-                    continue
-                title = str(item.get("title") or "").strip().casefold()
-                if any(title == alias or alias in title for alias in ("my supermix", "мой супермикс", "супермикс", "supermix")):
+                if cls._is_personal_supermix(pid, str(item.get("title") or "")):
                     return item
-                supermix_candidates.append(item)
-        for item in supermix_candidates:
-            pid = str(item.get("playlistId") or "").strip()
-            if pid.startswith(cls.MIX_ID_PREFIX):
-                return item
-        return supermix_candidates[0] if supermix_candidates else None
+        return None
 
     @classmethod
     def _discover_mix_catalog(cls, shelves):
@@ -3636,7 +3632,7 @@ class SupermixWorker(QThread, YouTubeMusicAuth):
                 matched_key = None
                 for key, aliases in cls.MIX_KEY_ALIASES.items():
                     if any(title_cf == alias or alias in title_cf for alias in aliases):
-                        if key == "supermix" and not pid.startswith(cls.MIX_ID_PREFIX):
+                        if key == "supermix" and not cls._is_personal_supermix(pid, title):
                             continue
                         matched_key = key
                         break
@@ -3709,7 +3705,8 @@ class SupermixWorker(QThread, YouTubeMusicAuth):
                     remaining = deadline - time.monotonic()
                     if self._cancelled.is_set() or remaining <= 0:
                         raise TimeoutError("Супермикс: время ожидания истекло.")
-                    kwargs["timeout"] = (min(3.5, remaining), min(6.0, remaining))
+                    connect = min(3.0, remaining / 2)
+                    kwargs["timeout"] = (connect, min(5.0, remaining - connect))
                     return original_request(method, url, *args, **kwargs)
 
                 session.request = bounded_request
@@ -3727,7 +3724,7 @@ class SupermixWorker(QThread, YouTubeMusicAuth):
                         except Exception:
                             playlist = None
                     if not playlist or not playlist.get("tracks"):
-                        shelves = client.get_home(limit=8)
+                        shelves = client.get_home(limit=20)
                         item = self._find_mix_for_key(shelves, self.mix_key)
                         if self._cancelled.is_set():
                             return
@@ -3850,6 +3847,33 @@ def _create_keepalive_stream_session(prefer_ipv4=False):
     return session
 
 
+def googlevideo_alternate_url(url):
+    """Return a second CDN named in the media URL, preserving the signed path and query."""
+    try:
+        parsed = urlsplit(url)
+    except ValueError:
+        return None
+    if parsed.scheme != "https" or not re.fullmatch(r"rr[0-9]+---sn-[a-z0-9-]+\.googlevideo\.com", parsed.netloc):
+        return None
+    fields = parse_qs(parsed.query)
+    # HLS segments may carry the same fields as path components.
+    for field in ("mn", "fvip"):
+        if field not in fields:
+            match = re.search(rf"/{field}/([^/]+)", parsed.path)
+            if match:
+                fields[field] = [unquote(match[1])]
+    server = fields.get("fvip", [""])[0]
+    if not re.fullmatch(r"[0-9]{1,3}", server):
+        return None
+    clusters = fields.get("mn", [""])[0].split(",")
+    for cluster in clusters[1:]:
+        if re.fullmatch(r"sn-[a-z0-9-]{1,50}", cluster):
+            alternate = f"rr{server}---{cluster}.googlevideo.com"
+            if alternate != parsed.netloc:
+                return parsed._replace(netloc=alternate).geturl()
+    return None
+
+
 class BufferedStreamEntry:
     """Потоковый буфер аудио (64 КБ на блок) с непрерывной загрузкой в ОЗУ без параллельных Range-запросов, вызывающих 403."""
     BLOCK_SIZE = 64 * 1024
@@ -3863,6 +3887,10 @@ class BufferedStreamEntry:
                  backup_urls=None, fragments=None, fragment_base_url=None, total_size=None):
         self.remote_url = str(remote_url or "")
         self.backup_urls = [str(u) for u in (backup_urls or []) if u and str(u) != self.remote_url]
+        alternate = googlevideo_alternate_url(self.remote_url)
+        if alternate and alternate not in self.backup_urls:
+            self.backup_urls.append(alternate)
+        self._working_url = self.remote_url
         self.headers = {
             "User-Agent": (
                 "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
@@ -4096,12 +4124,14 @@ class BufferedStreamEntry:
                 return self.blocks[start_block_idx]
             if self.total_size is not None and start_block_idx * self.BLOCK_SIZE >= self.total_size > 0:
                 return b""
-            while start_block_idx in self._inflight and not self.closed:
+            while start_block_idx in self._inflight and not (self.closed or self.failed):
                 self._cond.wait(timeout=0.12)
                 if start_block_idx in self.blocks:
                     return self.blocks[start_block_idx]
-            if self.closed:
+            if self.closed or self.failed:
                 return None
+            sources = [self._working_url]
+            sources.extend(url for url in (self.remote_url, *self.backup_urls) if url != self._working_url)
             for idx in span_indices:
                 self._inflight.add(idx)
 
@@ -4129,9 +4159,7 @@ class BufferedStreamEntry:
                     end_byte = min(end_byte, self.total_size - 1)
 
                 self._req_number += 1
-                active_url = self.remote_url
-                if attempt >= 1 and self.backup_urls:
-                    active_url = self.backup_urls[(attempt - 1) % len(self.backup_urls)]
+                active_url = sources[attempt % len(sources)]
                 if attempt == 0 and not re.search(r"[?&]range=", active_url):
                     target_url = self._with_googlevideo_params(
                         active_url, start_byte, end_byte, self._req_number, use_query_range=False
@@ -4161,7 +4189,8 @@ class BufferedStreamEntry:
                             prefer_ipv4=(attempt >= 2)
                         )
                     if session is not None:
-                        with session.get(target_url, headers=req_headers, stream=True, timeout=(3.0, 5.0)) as resp:
+                        timeout = (2.0, 3.0) if len(sources) > 1 else (3.0, 5.0)
+                        with session.get(target_url, headers=req_headers, stream=True, timeout=timeout) as resp:
                             status = resp.status_code
                             if status == 416:
                                 with self._cond:
@@ -4182,6 +4211,11 @@ class BufferedStreamEntry:
                             if ctype:
                                 self.content_type = ctype.split(";")[0].strip()
                             content_range = resp.headers.get("Content-Range") or ""
+                            if status == 206:
+                                received = re.fullmatch(r"bytes (\d+)-(\d+)/(\d+|\*)", content_range)
+                                if not received or int(received[1]) != start_byte or int(received[2]) < start_byte:
+                                    last_err = "Сервер вернул другой диапазон аудио."
+                                    continue
                             if "/" in content_range:
                                 total_part = content_range.rsplit("/", 1)[-1].strip()
                                 if total_part.isdigit():
@@ -4243,6 +4277,9 @@ class BufferedStreamEntry:
                             if stored_any:
                                 cur_start_block = cur_idx
                                 with self._cond:
+                                    if active_url != self._working_url:
+                                        logging.getLogger("aurora").info("Продолжаю получать аудио с %s", QUrl(active_url).host())
+                                    self._working_url = active_url
                                     if (self.total_size is None and status == 200
                                             and initial_start_block == 0 and not content_range and "range=" not in target_url
                                             and not reached_span_limit):
@@ -4301,6 +4338,7 @@ class BufferedStreamEntry:
                                     stored_any = True
                             if stored_any:
                                 with self._cond:
+                                    self._working_url = active_url
                                     self._check_all_blocks_buffered_locked()
                                     self._cond.notify_all()
                                 return self.blocks.get(initial_start_block, b"")
@@ -4324,9 +4362,8 @@ class BufferedStreamEntry:
             with self._cond:
                 if initial_start_block in self.blocks:
                     return self.blocks[initial_start_block]
-                self.last_error = last_err
-                if initial_start_block == 0 and 0 not in self.blocks:
-                    self.failed = True
+                self.last_error = last_err or "Сервер вернул пустой участок аудио."
+                self.failed = True
                 self._cond.notify_all()
             return None
         finally:
@@ -4474,7 +4511,13 @@ class BufferedStreamEntry:
             line = raw_line.strip()
             if not line:
                 continue
+            if line.startswith("#EXT-X-BYTERANGE:") or (
+                line.startswith("#EXT-X-KEY:") and not line.startswith("#EXT-X-KEY:METHOD=NONE")
+            ):
+                raise ValueError("Этот HLS-плейлист требует другого способа загрузки.")
             if line.startswith("#EXT-X-MAP:"):
+                if "BYTERANGE=" in line:
+                    raise ValueError("Этот HLS-плейлист требует другого способа загрузки.")
                 m = re.search(r'URI=["\']([^"\']+)["\']', line)
                 if m:
                     init_url = urljoin(base_url, m.group(1).strip())
@@ -4487,16 +4530,43 @@ class BufferedStreamEntry:
             segments.append(urljoin(base_url, line))
         return segments
 
+    @staticmethod
+    def _hls_audio_rendition(text, base_url):
+        media_lines = [line for line in text.splitlines() if line.startswith("#EXT-X-MEDIA:")]
+        if not media_lines:
+            return None
+        from yt_dlp.utils import parse_m3u8_attributes
+
+        audio = [parse_m3u8_attributes(line) for line in media_lines]
+        audio = [item for item in audio if item.get("TYPE") == "AUDIO" and item.get("URI")]
+        if not audio:
+            return None
+        rendition = max(audio, key=lambda item: (item.get("GROUP-ID") == "234", item.get("DEFAULT") == "YES"))
+        return urljoin(base_url, rendition["URI"])
+
     def _fetch_text(self, url, opener):
+        limit = 2 * 1024 * 1024
         session = self._get_session(prefer_ipv4=False)
         if session is not None:
-            resp = session.get(url, headers=dict(self.headers), timeout=(3.0, 5.0))
-            if resp.status_code < 400:
-                return resp.text
-            raise RuntimeError(f"HTTP {resp.status_code}")
-        req = Request(url, headers=dict(self.headers))
-        with opener.open(req, timeout=4.5) as uresp:
-            return uresp.read(2 * 1024 * 1024).decode("utf-8", errors="replace")
+            with session.get(url, headers=dict(self.headers), stream=True, timeout=(3.0, 5.0)) as resp:
+                if resp.status_code >= 400:
+                    raise RuntimeError(f"HTTP {resp.status_code}")
+                data = bytearray()
+                for chunk in resp.iter_content(chunk_size=16384):
+                    if self.closed:
+                        raise InterruptedError()
+                    data.extend(chunk)
+                    if len(data) > limit:
+                        raise ValueError("Слишком большой HLS-плейлист.")
+                final_url = resp.url
+        else:
+            req = Request(url, headers=dict(self.headers))
+            with opener.open(req, timeout=4.5) as response:
+                data = response.read(limit + 1)
+                final_url = response.geturl()
+            if len(data) > limit:
+                raise ValueError("Слишком большой HLS-плейлист.")
+        return data.decode("utf-8-sig"), final_url
 
     def _read_hls_locked(self, position, length):
         if self._hls_file is None or position >= self._hls_size:
@@ -4546,15 +4616,17 @@ class BufferedStreamEntry:
                         if u:
                             segments.append(str(u))
             else:
-                manifest_url = self.remote_url
-                manifest_text = self._fetch_text(manifest_url, opener)
+                manifest_text, manifest_url = self._fetch_text(self.remote_url, opener)
+                audio_url = self._hls_audio_rendition(manifest_text, manifest_url)
+                if audio_url:
+                    manifest_text, manifest_url = self._fetch_text(audio_url, opener)
                 segments = self._parse_m3u8_segments(manifest_text, manifest_url)
-                if segments and len(segments) <= 12 and (
+                if not audio_url and segments and len(segments) <= 12 and (
                     segments[0].lower().split("?", 1)[0].endswith(".m3u8")
                     or "hls_playlist" in segments[0].lower()
                 ):
                     sub_url = segments[-1]
-                    sub_text = self._fetch_text(sub_url, opener)
+                    sub_text, sub_url = self._fetch_text(sub_url, opener)
                     sub_segments = self._parse_m3u8_segments(sub_text, sub_url)
                     if sub_segments:
                         segments = sub_segments
@@ -4567,6 +4639,7 @@ class BufferedStreamEntry:
                     self._cond.notify_all()
                 return
 
+            use_alternate = set()
             for seg_idx, seg_url in enumerate(segments):
                 if self.closed:
                     return
@@ -4574,35 +4647,51 @@ class BufferedStreamEntry:
                     raise RuntimeError("Превышен предел буфера сегментированного аудио.")
                 segment_ready = False
                 max_tries = 2 if seg_idx == 0 else 4
+                alternate = googlevideo_alternate_url(seg_url)
+                host = QUrl(seg_url).host()
+                sources = [seg_url]
+                if alternate:
+                    sources.append(alternate)
+                    if host in use_alternate:
+                        sources.reverse()
                 for attempt in range(max_tries):
                     if self.closed or self.failed:
                         break
+                    source = sources[attempt % len(sources)]
                     try:
                         s = self._get_session(reset=(attempt >= 1), prefer_ipv4=(attempt == 1))
                         if s is not None:
-                            with s.get(seg_url, headers=dict(self.headers), stream=True,
-                                       timeout=(3.0, 5.0)) as seg_resp:
+                            timeout = (2.0, 3.0) if alternate else (3.0, 5.0)
+                            with s.get(source, headers=dict(self.headers), stream=True, timeout=timeout) as seg_resp:
                                 if seg_resp.status_code < 400:
                                     segment_ready = self._buffer_hls_segment(
                                         seg_resp.iter_content(chunk_size=self.BLOCK_SIZE)
                                     )
-                                elif seg_resp.status_code in (401, 403) and seg_idx == 0:
-                                    break
+                                else:
+                                    self.last_error = f"HTTP {seg_resp.status_code}"
+                                    if seg_resp.status_code in (401, 403) and seg_idx == 0 and not alternate:
+                                        break
                         else:
-                            seg_req = Request(seg_url, headers=dict(self.headers))
+                            seg_req = Request(source, headers=dict(self.headers))
                             with opener.open(seg_req, timeout=4.5) as seg_uresp:
                                 segment_ready = self._buffer_hls_segment(
                                     iter(lambda: seg_uresp.read(self.BLOCK_SIZE), b"")
                                 )
                         if segment_ready:
+                            if source == alternate:
+                                if host not in use_alternate:
+                                    logging.getLogger("aurora").info("Продолжаю получать сегменты с %s", QUrl(source).host())
+                                use_alternate.add(host)
+                            else:
+                                use_alternate.discard(host)
                             break
                     except HTTPError as http_err:
                         self.last_error = f"HTTP {http_err.code}"
-                        if http_err.code in (401, 403) and seg_idx == 0:
+                        if http_err.code in (401, 403) and seg_idx == 0 and not alternate:
                             break
                         time.sleep(0.08)
                     except Exception as err:
-                        self.last_error = str(err)
+                        self.last_error = type(err).__name__
                         time.sleep(0.1 * (attempt + 1))
                 if not segment_ready:
                     with self._cond:
@@ -4857,6 +4946,7 @@ class StreamWorker(QThread):
 
     YOUTUBE_FAST_BUDGET = 3.0
     YOUTUBE_BUFFER_START_TIMEOUT = 5.0
+    HLS_AUDIO_SELECTOR = "bestaudio[protocol^=m3u8][format_id^=234]/bestaudio[protocol^=m3u8]"
     _SOUNDCLOUD_API_SESSION = None
     _SOUNDCLOUD_API_SESSION_LOCK = threading.Lock()
     _SOUNDCLOUD_RESOLVED_TRACKS = {}
@@ -4920,7 +5010,7 @@ class StreamWorker(QThread):
 
     def __init__(self, track, parent=None, cookie_file=None, cookies_from_browser=None,
                  audio_quality="auto", avoid_format_id="", resume_position_ms=0,
-                 download_to_resume=False):
+                 download_to_resume=False, prefer_segmented=False):
         super().__init__(parent)
         self.track = dict(track)
         self.cookie_file = str(cookie_file or "").strip()
@@ -4929,7 +5019,15 @@ class StreamWorker(QThread):
         self.avoid_format_id = str(avoid_format_id or "")
         self.resume_position_ms = max(0, int(resume_position_ms))
         self.download_to_resume = download_to_resume
+        self.prefer_segmented = prefer_segmented
         self._cancel_requested = False
+
+    def _is_youtube_source(self):
+        source = self.track.get("source")
+        if source:
+            return source == "youtube"
+        host = QUrl(str(self.track.get("url") or "")).host().lower()
+        return host in ("youtube.com", "youtu.be") or host.endswith(".youtube.com")
 
     def cancel(self):
         """Подавляет результат устаревшего запроса после завершения сетевого вызова."""
@@ -5062,18 +5160,27 @@ class StreamWorker(QThread):
             "socket_timeout": base_options.get("socket_timeout", 5),
             "retries": 2,
             "fragment_retries": 2,
+            "skip_unavailable_fragments": False,
             "cachedir": None,
             "ignoreconfig": True,
             "progress_hooks": [check_cancelled],
         }
-        if auth_options:
-            dl_opts.update(auth_options)
-        for client_override in (None, {"youtube": {"player_client": ["android_vr", "tv_embedded", "mweb"]}}):
+        authorized = {**dl_opts, **(auth_options or {})}
+        attempts = [authorized]
+        if self._is_youtube_source():
+            if self.prefer_segmented or self.audio_quality == "compatibility":
+                attempts.insert(0, {
+                    **dl_opts,
+                    "format": self.HLS_AUDIO_SELECTOR,
+                    "extractor_args": {"youtube": {"player_client": ["visionos"]}},
+                })
+            attempts.append({
+                **authorized,
+                "extractor_args": {"youtube": {"player_client": ["android_vr", "tv_embedded", "mweb"]}},
+            })
+        for run_opts in attempts:
             if self._cancel_requested:
                 return None, None
-            run_opts = dict(dl_opts)
-            if client_override is not None:
-                run_opts["extractor_args"] = client_override
             try:
                 with YoutubeDL(run_opts) as ydl:
                     info = ydl.extract_info(url, download=True)
@@ -5149,7 +5256,6 @@ class StreamWorker(QThread):
         headers = selected_info.get("http_headers") or info.get("http_headers") or {}
         ext = selected_info.get("ext") or info.get("ext") or "m4a"
         protocol = selected_info.get("protocol") or info.get("protocol") or "https"
-        remote_host = QUrl(str(stream_url)).host()
         raw_formats = [
             f for f in (info.get("formats") or [])
             if isinstance(f, dict) and f.get("url") and f.get("url") != stream_url
@@ -5160,33 +5266,34 @@ class StreamWorker(QThread):
             f for f in raw_formats
             if f.get("vcodec") in (None, "none")
         ]
-        proxy_url, proxy_entry = LocalStreamProxy.instance().register_stream(
-            stream_url, headers=headers, ext=ext, protocol=protocol,
-            fragments=selected_info.get("fragments"),
-            fragment_base_url=selected_info.get("fragment_base_url"),
-            total_size=selected_info.get("filesize") if protocol in ("https", "http") and not selected_info.get("fragments") else None,
-        )
-        if self._wait_for_proxy(proxy_entry, timeout=primary_timeout):
-            return proxy_entry.canonical_url(proxy_url), selected_info, remote_host
-        proxy_entry.close()
+        fallback = list(reversed((pure_audio or raw_formats)[-2:]))
+        if self._is_youtube_source() and not info.get("is_live") and "m3u8" not in protocol:
+            segmented = [
+                f for f in (info.get("formats") or [])
+                if isinstance(f, dict) and f.get("vcodec") == "none" and f.get("acodec") != "none"
+                and f.get("url") and f["url"] != stream_url and "m3u8" in str(f.get("protocol") or "")
+                and f.get("has_drm") is not True
+            ]
+            if segmented:
+                audio_hls = max(reversed(segmented), key=lambda f: str(f.get("format_id") or "").split("-")[0] == "234")
+                fallback = [audio_hls] + [f for f in fallback if f["url"] != audio_hls["url"]][:1]
 
-        candidates = (pure_audio or raw_formats)[-2:]
-        for alt in reversed(candidates):
+        candidates = [(stream_url, selected_info)] + [(f["url"], f) for f in fallback]
+        for index, (url, candidate) in enumerate(candidates):
             if self._cancel_requested:
                 return None
-            alt_headers = alt.get("http_headers") or headers
-            alt_ext = alt.get("ext") or ext
-            alt_proto = alt.get("protocol") or protocol
-            alt_proxy_url, alt_entry = LocalStreamProxy.instance().register_stream(
-                alt["url"], headers=alt_headers, ext=alt_ext, protocol=alt_proto,
-                fragments=alt.get("fragments"),
-                fragment_base_url=alt.get("fragment_base_url"),
-                total_size=alt.get("filesize") if alt_proto in ("https", "http") and not alt.get("fragments") else None,
+            candidate_protocol = candidate.get("protocol") or protocol
+            fragments = candidate.get("fragments")
+            proxy_url, entry = LocalStreamProxy.instance().register_stream(
+                url, headers=candidate.get("http_headers") or headers, ext=candidate.get("ext") or ext,
+                protocol=candidate_protocol, fragments=fragments,
+                fragment_base_url=candidate.get("fragment_base_url"),
+                total_size=candidate.get("filesize") if candidate_protocol in ("https", "http") and not fragments else None,
             )
-            if self._wait_for_proxy(alt_entry, timeout=1.8):
-                alt_host = QUrl(str(alt["url"])).host() or remote_host
-                return alt_entry.canonical_url(alt_proxy_url), alt, alt_host
-            alt_entry.close()
+            timeout = primary_timeout if index == 0 or "m3u8" in candidate_protocol else 1.8
+            if self._wait_for_proxy(entry, timeout=timeout):
+                return entry.canonical_url(proxy_url), candidate, QUrl(str(url)).host()
+            entry.close()
         return None
 
     def _extract_youtube_video_id(self):
@@ -5535,6 +5642,10 @@ class StreamWorker(QThread):
         started = time.perf_counter()
         if self._cancel_requested:
             return
+        is_yt = self._is_youtube_source()
+        prefer_hls = is_yt and not self.track.get("is_live") and (
+            self.prefer_segmented or self.audio_quality == "compatibility"
+        )
         if self._is_real_extract() and not self.download_to_resume:
             fast_sc = self._resolve_fast_soundcloud_stream()
             if fast_sc and not self._cancel_requested:
@@ -5548,7 +5659,7 @@ class StreamWorker(QThread):
                 self.stream_ready.emit(fast_sc["playback_url"], fast_sc["title"], time.perf_counter() - started)
                 return
 
-            fast_yt = self._resolve_fast_youtube_stream() if "unittest" not in sys.modules else None
+            fast_yt = self._resolve_fast_youtube_stream() if not prefer_hls and "unittest" not in sys.modules else None
             if fast_yt and not self._cancel_requested:
                 self.metadata_ready.emit({
                     "duration": fast_yt["duration"],
@@ -5585,19 +5696,11 @@ class StreamWorker(QThread):
                 "bestaudio[ext=m4a]/bestaudio[ext=mp3]/bestaudio/best"
             ),
         }
-        is_yt = (
-            self.track.get("source") == "youtube"
-            or (
-                not self.track.get("source")
-                and (
-                    "youtube.com" in str(self.track.get("url") or "").lower()
-                    or "youtu.be" in str(self.track.get("url") or "").lower()
-                )
-            )
-        )
         selector = format_options.get(self.audio_quality, format_options["auto"])
         if self.track.get("source") == "soundcloud":
             selector = "/".join(part + "[format_id!$=_preview]" for part in selector.split("/"))
+        if prefer_hls:
+            selector = self.HLS_AUDIO_SELECTOR + "/" + selector
         if re.fullmatch(r"[A-Za-z0-9_.-]{1,64}", self.avoid_format_id):
             alternate = "/".join(part + f'[format_id!="{self.avoid_format_id}"]' for part in selector.split("/"))
             selector = alternate + "/" + selector
@@ -10096,13 +10199,14 @@ class MusicPlayer(QMainWindow):
     def _sync_bottom_bar_side_widths(self):
         if not hasattr(self, "bottom_track_info") or not hasattr(self, "bottom_right_tools"):
             return
-        side_w = max(360, min(460, (self.width() - 520) // 2))
+        minimum = self.bottom_right_tools.minimumSizeHint().width()
+        side_w = max(minimum, min(460, (self.width() - 520) // 2))
         self.bottom_track_info.setFixedWidth(side_w)
         self.bottom_right_tools.setFixedWidth(side_w)
-        label_max = max(220, side_w - 116)
+        label_max = side_w - 116
         self.bottom_labels_box.setMaximumWidth(label_max)
         self.bottom_title.setMaximumWidth(label_max)
-        self.bottom_artist.setMaximumWidth(max(215, label_max - 5))
+        self.bottom_artist.setMaximumWidth(label_max - 5)
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
@@ -11645,7 +11749,7 @@ class MusicPlayer(QMainWindow):
 
         # 2. Центральная колонка Spotify: сверху 5 кнопок транспорта, прямо под ними компактный таймлайн.
         central_controls = QWidget()
-        central_controls.setMinimumWidth(420)
+        central_controls.setMinimumWidth(320)
         central_controls.setMaximumWidth(600)
         central_controls.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
         center_stack = QVBoxLayout(central_controls)
@@ -13779,6 +13883,8 @@ class MusicPlayer(QMainWindow):
         if isinstance(entry, dict):
             mid = str(entry.get("mix_id") or "").strip()
             cov = str(entry.get("cover_url") or "").strip()
+            if mix_key == "supermix" and not SupermixWorker._is_personal_supermix(mid, str(entry.get("title") or "")):
+                return "", ""
             if mid:
                 return mid, cov
         return "", ""
@@ -20015,7 +20121,7 @@ class MusicPlayer(QMainWindow):
             self.stream_target = None
         # One cancelled request may finish in the background while the latest
         # selection starts immediately. Rapid clicks cannot spawn unlimited threads.
-        if len(self._stream_workers) >= 3:
+        if len(self._stream_workers) >= 2:
             self.stream_pending_track = dict(track)
             self.set_status("Готовлю последний выбранный трек…")
             return
@@ -20038,7 +20144,9 @@ class MusicPlayer(QMainWindow):
         else:
             self.set_status("Получаю ссылку на новый трек, предыдущий пока играет…")
         retrying = self.pending_refreshed or self._network_recovery is not None
-        avoid_format = self._stream_details.get(key, {}).get("format_id", "") if retrying else ""
+        previous = self._stream_details.get(key, {}) if retrying else {}
+        avoid_format = previous.get("format_id", "")
+        prefer_segmented = retrying and track.get("source") == "youtube" and "m3u8" not in str(previous.get("protocol", ""))
         auth_kwargs = (
             self.youtube_auth_kwargs() if track.get("source") == "youtube"
             else (self.soundcloud_auth_kwargs() if track.get("source") == "soundcloud" else {})
@@ -20046,6 +20154,7 @@ class MusicPlayer(QMainWindow):
         worker = StreamWorker(track, self, audio_quality=self.audio_quality, avoid_format_id=avoid_format,
                               resume_position_ms=recovery.get("position", self._requested_start_position),
                               download_to_resume=download_to_resume or download_after_start_failure,
+                              prefer_segmented=prefer_segmented,
                               **auth_kwargs)
         self.stream_worker = worker
         self._stream_workers.add(worker)

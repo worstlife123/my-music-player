@@ -3416,6 +3416,35 @@ class NativeSupermix(unittest.TestCase):
 
 
 class YouTubeStartup(unittest.TestCase):
+    def test_refused_progressive_stream_tries_audio_hls_before_another_file(self):
+        worker = m.StreamWorker({'source': 'youtube', 'url': 'https://music.youtube.com/watch?v=fixture0001'})
+        primary = 'https://media.example/first.m4a'
+        other_file = 'https://media.example/second.webm'
+        playlist = 'https://media.example/audio.m3u8'
+        hls = {'url': playlist, 'protocol': 'm3u8_native', 'vcodec': 'none', 'format_id': '234'}
+        info = {'url': primary, 'protocol': 'https', 'formats': [
+            hls, {'url': other_file, 'vcodec': 'none', 'acodec': 'opus', 'protocol': 'https'},
+            {'url': 'https://media.example/video.m3u8', 'vcodec': 'h264', 'protocol': 'm3u8_native'},
+        ]}
+        first_entry = Mock()
+        replacement = Mock()
+        replacement.canonical_url.return_value = 'http://127.0.0.1:8123/stream/test.ts'
+        with patch.object(m.LocalStreamProxy, 'instance') as proxy, \
+             patch.object(worker, '_wait_for_proxy', side_effect=[False, True]):
+            register = proxy.return_value.register_stream
+            register.side_effect = [(primary, first_entry), (playlist, replacement)]
+            result = worker._try_open_proxy_stream(info, primary_timeout=5)
+        self.assertEqual(result[1], hls)
+        self.assertEqual([call.args[0] for call in register.call_args_list], [primary, playlist])
+        first_entry.close.assert_called_once()
+
+    def test_segmented_recovery_requests_hls_before_progressive_formats(self):
+        worker = m.StreamWorker({'source': 'youtube', 'url': 'https://music.youtube.com/watch?v=fixture0001'},
+                                prefer_segmented=True)
+        with patch.object(worker, '_extract', return_value={'url': 'https://example.invalid/audio'}) as extract:
+            worker.run()
+        self.assertTrue(extract.call_args.args[0]['format'].startswith(worker.HLS_AUDIO_SELECTOR + '/'))
+
     def test_youtube_uses_the_stream_when_audio_arrives_after_the_fast_probe(self):
         from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -3502,6 +3531,95 @@ class YouTubeStartup(unittest.TestCase):
 
 
 class StreamBuffer(unittest.TestCase):
+    def test_alternate_cdn_comes_from_the_signed_url(self):
+        host = 'https://rr1---sn-old.googlevideo.com'
+        query = '/videoplayback?mn=sn-old%2Csn-next&fvip=7&sig=A%2FB'
+        segment = '/videoplayback/mn/sn-old%2csn-next/fvip/7/sig/A%2FB/seg.ts'
+        replacement = 'https://rr7---sn-next.googlevideo.com'
+        self.assertEqual(m.googlevideo_alternate_url(host + query), replacement + query)
+        self.assertEqual(m.googlevideo_alternate_url(host + segment), replacement + segment)
+        self.assertIsNone(m.googlevideo_alternate_url(host + '.example' + query))
+        self.assertIsNone(m.googlevideo_alternate_url(host + '/videoplayback?mn=sn-old,sn.bad&fvip=7'))
+
+    def test_unreachable_cdn_is_replaced_for_current_and_later_ranges(self):
+        from types import SimpleNamespace
+
+        url = ('https://rr1---sn-old.googlevideo.com/videoplayback'
+               '?mn=sn-old%2Csn-new&fvip=7&sig=A%2FB')
+        entry = m.BufferedStreamEntry(url, total_size=48)
+        self.addCleanup(entry.close)
+        entry.BLOCK_SIZE = 16
+        requested = []
+        block = bytes(range(48))
+
+        @contextmanager
+        def fetch(address, *, headers, **kwargs):
+            route = m.urlsplit(address)
+            requested.append(route.hostname)
+            if route.hostname == 'rr1---sn-old.googlevideo.com':
+                raise TimeoutError('first host unavailable')
+            query_range = m.parse_qs(route.query).get('range', [''])[0]
+            start, end = (int(value) for value in (query_range or headers['Range'][6:]).split('-'))
+            yield SimpleNamespace(
+                status_code=206, headers={'Content-Range': f'bytes {start}-{end}/48'},
+                iter_content=lambda **_: iter([block[start:end + 1]]),
+            )
+
+        with patch.object(entry, '_get_session', return_value=SimpleNamespace(get=fetch)):
+            self.assertEqual(entry._fetch_block(0), block[:16])
+            self.assertEqual(entry._fetch_block(1), block[16:32])
+        self.assertEqual(requested, ['rr1---sn-old.googlevideo.com'] + ['rr7---sn-new.googlevideo.com'] * 2)
+
+    def test_wrong_range_cannot_replace_the_missing_audio_block(self):
+        from types import SimpleNamespace
+
+        entry = m.BufferedStreamEntry('https://media.example/audio', total_size=32)
+        self.addCleanup(entry.close)
+        entry.BLOCK_SIZE = 16
+        entry._store_block(0, b'first audio part')
+
+        @contextmanager
+        def fetch(*args, **kwargs):
+            yield SimpleNamespace(status_code=206, headers={'Content-Range': 'bytes 0-15/32'},
+                                  iter_content=lambda **_: iter([b'wrong offset....']))
+
+        with patch.object(entry, '_get_session', return_value=SimpleNamespace(get=fetch)):
+            self.assertIsNone(entry._fetch_block(1))
+        self.assertNotIn(1, entry.blocks)
+        self.assertTrue(entry.failed)
+
+    def test_hls_master_selects_audio_and_keeps_using_a_working_cdn(self):
+        from types import SimpleNamespace
+
+        master = 'https://manifest.example/master.m3u8'
+        playlist = 'https://manifest.example/catalog/audio.m3u8'
+        entry = m.BufferedStreamEntry(master, protocol='m3u8_native')
+        self.addCleanup(entry.close)
+        catalog = (
+            '#EXTM3U\n#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="233",URI="low.m3u8"\n'
+            '#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="234",URI="audio.m3u8"\n'
+            '#EXT-X-STREAM-INF:BANDWIDTH=400000\nvideo.m3u8\n'
+        )
+        stem = 'https://rr1---sn-old.googlevideo.com/videoplayback/mn/sn-old%2Csn-new/fvip/7'
+        media = f'#EXTM3U\n#EXTINF:2,\n{stem}/1.ts\n#EXTINF:2,\n{stem}/2.ts\n#EXT-X-ENDLIST\n'
+        hosts = []
+
+        @contextmanager
+        def fetch(url, *, stream, **kwargs):
+            hosts.append(m.urlsplit(url).hostname)
+            if hosts[-1].startswith('rr1'):
+                raise TimeoutError('cannot connect to first CDN')
+            yield SimpleNamespace(status_code=200, iter_content=lambda **_: iter([b'audio']))
+
+        with patch.object(entry, '_fetch_text', side_effect=[
+            (catalog, 'https://manifest.example/catalog/master.m3u8'), (media, playlist),
+        ]) as read_manifest, patch.object(entry, '_get_session', return_value=SimpleNamespace(get=fetch)):
+            entry._download_hls(None)
+        self.assertEqual([call.args[0] for call in read_manifest.call_args_list], [master, playlist])
+        self.assertEqual(hosts, ['rr1---sn-old.googlevideo.com'] + ['rr7---sn-new.googlevideo.com'] * 2)
+        self.assertTrue(entry.is_complete())
+        self.assertEqual(entry._read_hls_locked(0, 20), b'audioaudio')
+
     def test_readahead_waits_until_playback_advances_and_reloads_after_seek(self):
         entry = m.BufferedStreamEntry('https://example.invalid/audio')
         entry.BLOCK_SIZE = 16
