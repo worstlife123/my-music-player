@@ -634,88 +634,88 @@ def setup_logging():
 
 
 def style_dialog_for_theme(dialog, object_name, theme):
-    """Задаёт диалогу читаемую палитру в обеих темах приложения."""
+    """Задаёт диалогу читаемую палитру в стиле ytm-rs в обеих темах приложения."""
     dialog.setObjectName(object_name)
     dialog.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
     dialog.setAutoFillBackground(True)
     palette = dialog.palette()
     if theme == "light":
-        palette.setColor(QPalette.ColorRole.Window, QColor("#F3F6FA"))
-        palette.setColor(QPalette.ColorRole.WindowText, QColor("#18202A"))
+        palette.setColor(QPalette.ColorRole.Window, QColor("#F6F4F8"))
+        palette.setColor(QPalette.ColorRole.WindowText, QColor("#16141A"))
         palette.setColor(QPalette.ColorRole.Base, QColor("#FFFFFF"))
-        palette.setColor(QPalette.ColorRole.Text, QColor("#18202A"))
-        palette.setColor(QPalette.ColorRole.Button, QColor("#EBF0F5"))
-        palette.setColor(QPalette.ColorRole.ButtonText, QColor("#18202A"))
+        palette.setColor(QPalette.ColorRole.Text, QColor("#16141A"))
+        palette.setColor(QPalette.ColorRole.Button, QColor("#EFEBF4"))
+        palette.setColor(QPalette.ColorRole.ButtonText, QColor("#16141A"))
         dialog.setPalette(palette)
         dialog.setStyleSheet("""
-            QDialog { background: #F3F6FA; color: #18202A; }
-            QDialog QWidget { color: #18202A; }
-            QDialog QLabel { color: #18202A; background: transparent; }
-            QDialog QLabel#settingsTitle { color: #141C26; font-size: 22pt; font-weight: 800; }
-            QDialog QLabel#settingsHint, QDialog QLabel#mutedText { color: #5C697C; }
+            QDialog { background: #F6F4F8; color: #16141A; }
+            QDialog QWidget { color: #16141A; }
+            QDialog QLabel { color: #16141A; background: transparent; }
+            QDialog QLabel#settingsTitle { color: #16141A; font-size: 22pt; font-weight: 800; }
+            QDialog QLabel#settingsHint, QDialog QLabel#mutedText { color: #56525E; }
             QDialog QLineEdit, QDialog QComboBox {
-                background: #FFFFFF; color: #18202A; border: 1px solid #D5DEE8;
+                background: #FFFFFF; color: #16141A; border: 1px solid #DCD6E5;
                 border-radius: 10px; padding: 8px 12px; min-height: 20px;
-                selection-background-color: #1DB954; selection-color: #FFFFFF;
+                selection-background-color: #D91E3B; selection-color: #FFFFFF;
             }
             QDialog QLineEdit:focus, QDialog QComboBox:focus {
-                border: 1px solid #23834D; background: #FFFFFF;
+                border: 1px solid #D91E3B; background: #FFFFFF;
             }
             QDialog QComboBox QAbstractItemView {
-                background: #FFFFFF; color: #18202A; selection-background-color: #E3F3E9;
-                selection-color: #167942; border: 1px solid #D5DEE8;
+                background: #FFFFFF; color: #16141A; selection-background-color: #FDECEF;
+                selection-color: #B91630; border: 1px solid #DCD6E5;
             }
             QDialog QPushButton {
-                background: #EBF0F5; color: #1C2633; border: 1px solid #D5DEE8;
+                background: #EFEBF4; color: #16141A; border: 1px solid #DCD6E5;
                 border-radius: 10px; padding: 9px 15px; font-weight: 600;
             }
-            QDialog QPushButton:hover { background: #FFFFFF; border-color: #23834D; }
+            QDialog QPushButton:hover { background: #FFFFFF; border-color: #D91E3B; }
             QDialog QPushButton#accentButton {
-                background: #1DB954; color: #FFFFFF; border: none; font-weight: 800;
+                background: #D91E3B; color: #FFFFFF; border: none; font-weight: 800;
             }
-            QDialog QPushButton#accentButton:hover { background: #16883D; color: #FFFFFF; }
-            QMessageBox { background: #F3F6FA; color: #18202A; }
-            QMessageBox QLabel { color: #18202A; min-width: 280px; }
-            QMessageBox QPushButton { background: #EBF0F5; color: #18202A; }
+            QDialog QPushButton#accentButton:hover { background: #B91630; color: #FFFFFF; }
+            QMessageBox { background: #F6F4F8; color: #16141A; }
+            QMessageBox QLabel { color: #16141A; min-width: 280px; }
+            QMessageBox QPushButton { background: #EFEBF4; color: #16141A; }
         """)
     else:
-        palette.setColor(QPalette.ColorRole.Window, QColor("#10141B"))
-        palette.setColor(QPalette.ColorRole.WindowText, QColor("#F2F5F9"))
-        palette.setColor(QPalette.ColorRole.Base, QColor("#181E27"))
-        palette.setColor(QPalette.ColorRole.Text, QColor("#F2F5F9"))
-        palette.setColor(QPalette.ColorRole.Button, QColor("#1E2530"))
-        palette.setColor(QPalette.ColorRole.ButtonText, QColor("#FFFFFF"))
+        palette.setColor(QPalette.ColorRole.Window, QColor("#141118"))
+        palette.setColor(QPalette.ColorRole.WindowText, QColor("#F2F0F5"))
+        palette.setColor(QPalette.ColorRole.Base, QColor("#1C1820"))
+        palette.setColor(QPalette.ColorRole.Text, QColor("#F2F0F5"))
+        palette.setColor(QPalette.ColorRole.Button, QColor("#26222A"))
+        palette.setColor(QPalette.ColorRole.ButtonText, QColor("#F2F0F5"))
         dialog.setPalette(palette)
         dialog.setStyleSheet("""
-            QDialog { background: #10141B; color: #F2F5F9; }
-            QDialog QWidget { color: #F2F5F9; }
-            QDialog QLabel { color: #F2F5F9; background: transparent; }
+            QDialog { background: #141118; color: #F2F0F5; }
+            QDialog QWidget { color: #F2F0F5; }
+            QDialog QLabel { color: #F2F0F5; background: transparent; }
             QDialog QLabel#settingsTitle { color: #FFFFFF; font-size: 22pt; font-weight: 800; }
-            QDialog QLabel#settingsHint, QDialog QLabel#mutedText { color: #9DA9BA; }
+            QDialog QLabel#settingsHint, QDialog QLabel#mutedText { color: #B2ACBA; }
             QDialog QLineEdit, QDialog QComboBox {
-                background: #181E27; color: #FFFFFF; border: 1px solid #2C3544;
+                background: #1C1820; color: #F2F0F5; border: 1px solid #312B38;
                 border-radius: 10px; padding: 8px 12px; min-height: 20px;
-                selection-background-color: #1DB954; selection-color: #0D1A12;
+                selection-background-color: #FF3048; selection-color: #FFFFFF;
             }
             QDialog QLineEdit:focus, QDialog QComboBox:focus {
-                border: 1px solid #5AD48D; background: #1D2430;
+                border: 1px solid #FF3048; background: #241F29;
             }
             QDialog QComboBox QAbstractItemView {
-                background: #181E27; color: #FFFFFF; selection-background-color: #21382B;
-                selection-color: #66E099; border: 1px solid #2C3544;
+                background: #26222A; color: #F2F0F5; selection-background-color: #3D1C26;
+                selection-color: #FF6B7D; border: 1px solid #352F3D;
             }
             QDialog QPushButton {
-                background: #1E2530; color: #F2F5F9; border: 1px solid #2E3846;
+                background: #26222A; color: #F2F0F5; border: 1px solid #352F3D;
                 border-radius: 10px; padding: 9px 15px; font-weight: 600;
             }
-            QDialog QPushButton:hover { background: #262F3D; border-color: #5AD48D; }
+            QDialog QPushButton:hover { background: #302B36; border-color: #FF4D63; }
             QDialog QPushButton#accentButton {
-                background: #1DB954; color: #0D1912; border: none; font-weight: 800;
+                background: #FF3048; color: #FFFFFF; border: none; font-weight: 800;
             }
-            QDialog QPushButton#accentButton:hover { background: #38DC73; }
-            QMessageBox { background: #10141B; color: #FFFFFF; }
-            QMessageBox QLabel { color: #FFFFFF; min-width: 280px; }
-            QMessageBox QPushButton { background: #1E2530; color: #FFFFFF; }
+            QDialog QPushButton#accentButton:hover { background: #FF4D63; }
+            QMessageBox { background: #141118; color: #F2F0F5; }
+            QMessageBox QLabel { color: #F2F0F5; min-width: 280px; }
+            QMessageBox QPushButton { background: #26222A; color: #F2F0F5; }
         """)
 
 
@@ -1127,14 +1127,14 @@ class SpotifyPlaylistCard(QPushButton):
         width = min(cover.width() - 12, QFontMetrics(font).horizontalAdvance(label) + 40)
         badge = QRectF(cover.left() + 6, cover.top() + 7, width, 27)
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(12, 34, 24, 235))
+        painter.setBrush(QColor(18, 14, 22, 232))
         painter.drawRoundedRect(badge, 13, 13)
-        painter.setBrush(QColor("#68E59C"))
+        painter.setBrush(QColor("#FF5065"))
         for index in range(4):
             height = (5 + 9 * (0.5 + 0.5 * math.sin(self._equalizer_phase * 0.9 + index * 1.8))
                       if self.playback_state == "playing" else (5, 9, 9, 5)[index])
             painter.drawRoundedRect(QRectF(badge.left() + 10 + index * 4, badge.center().y() - height / 2, 2.5, height), 1, 1)
-        painter.setPen(QColor("#D8FFE5"))
+        painter.setPen(QColor("#F2F0F5"))
         painter.drawText(badge.adjusted(31, 0, -5, 0), Qt.AlignmentFlag.AlignVCenter,
                          QFontMetrics(font).elidedText(label, Qt.TextElideMode.ElideRight, int(width - 36)))
 
@@ -1339,13 +1339,13 @@ class SpotifyPlaylistCard(QPushButton):
         path.addRoundedRect(bounds, 16, 16)
         light = getattr(self.window(), "theme", "dark") == "light"
         if light:
-            bg_start = QColor("#EBF1F6" if self._hover > 0 else "#F4F7FA")
-            bg_end = QColor("#E2EAF2" if self._hover > 0 else "#EDF2F7")
-            border_color = QColor("#278454" if self._hover > 0 else "#D9E1EB")
+            bg_start = QColor("#FFFFFF" if self._hover > 0 else "#FCFBFD")
+            bg_end = QColor("#F3EFF8" if self._hover > 0 else "#F6F4F8")
+            border_color = QColor("#D91E3B" if self._hover > 0 else "#E2DCEB")
         else:
-            bg_start = QColor("#232A35" if self._hover > 0 else "#191E26")
-            bg_end = QColor("#1B212A" if self._hover > 0 else "#141820")
-            border_color = QColor(90, 212, 141, 125) if self._hover > 0 else QColor(255, 255, 255, 22)
+            bg_start = QColor("#26212C" if self._hover > 0 else "#1C1820")
+            bg_end = QColor("#1E1924" if self._hover > 0 else "#16131A")
+            border_color = QColor(255, 80, 101, 130) if self._hover > 0 else QColor(255, 255, 255, 22)
         card_grad = QLinearGradient(bounds.topLeft(), bounds.bottomRight())
         card_grad.setColorAt(0.0, bg_start)
         card_grad.setColorAt(1.0, bg_end)
@@ -1356,7 +1356,7 @@ class SpotifyPlaylistCard(QPushButton):
         cover = QRectF(bounds.left() + 14, bounds.center().y() - side / 2, side, side)
         artwork = self._cover_pixmap if self._cover_pixmap is not None and not self._cover_pixmap.isNull() else self._artwork
         cover_path = QPainterPath()
-        cover_path.addRoundedRect(cover, 11, 11)
+        cover_path.addRoundedRect(cover, 12, 12)
         painter.save()
         painter.setClipPath(cover_path)
         scaled = self._cover_for_size(artwork, side)
@@ -1365,14 +1365,14 @@ class SpotifyPlaylistCard(QPushButton):
         painter.drawPixmap(cover, scaled, crop)
         painter.restore()
         painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.setPen(QPen(QColor(255, 255, 255, 28), 1))
-        painter.drawRoundedRect(cover, 11, 11)
+        painter.setPen(QPen(QColor(255, 255, 255, 26), 1))
+        painter.drawRoundedRect(cover, 12, 12)
 
         left = cover.right() + 22
         width = max(24.0, bounds.right() - left - 76)
         title_font = QFont(self.font().family(), 15, QFont.Weight.Bold)
         painter.setFont(title_font)
-        painter.setPen(QColor("#141C26" if light else "#F7F9FC"))
+        painter.setPen(QColor("#16141A" if light else "#F2F0F5"))
         has_subtitle = bool(str(self.subtitle or "").strip())
         title_y = bounds.center().y() - (24 if has_subtitle else 16)
         painter.drawText(QRectF(left, title_y, width, 28),
@@ -1381,15 +1381,20 @@ class SpotifyPlaylistCard(QPushButton):
         if has_subtitle:
             sub_font = QFont(self.font().family(), 10, QFont.Weight.Medium)
             painter.setFont(sub_font)
-            painter.setPen(QColor("#5C697C" if light else "#9BA7B8"))
+            painter.setPen(QColor("#56525E" if light else "#B2ACBA"))
             painter.drawText(QRectF(left, title_y + 26, width, 22),
                              Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
                              QFontMetrics(sub_font).elidedText(self.subtitle, Qt.TextElideMode.ElideRight, int(width)))
         button = QRectF(bounds.right() - 56, bounds.center().y() - 21, 42, 42)
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor("#1ED760" if self._hover > 0 else ("#1DB954" if light else "#FFFFFF")))
+        if light:
+            btn_bg = QColor("#D91E3B" if self._hover > 0 else "#16141A")
+            icon_fg = "#FFFFFF"
+        else:
+            btn_bg = QColor("#FF3048" if self._hover > 0 else "#FFFFFF")
+            icon_fg = "#FFFFFF" if self._hover > 0 else "#100D14"
+        painter.setBrush(btn_bg)
         painter.drawEllipse(button)
-        icon_fg = "#FFFFFF" if (light and self._hover <= 0) else "#0E1712"
         draw_vector_icon(painter, self.action_icon, button.adjusted(11, 11, -11, -11), icon_fg)
         painter.end()
 
@@ -1402,14 +1407,14 @@ class SpotifyPlaylistCard(QPushButton):
         bounds = QRectF(self.rect()).adjusted(1, 1, -1, -1)
         active = self.playback_state in ("playing", "paused", "waiting")
         if active:
-            border = QColor("#23834D" if light else "#389E63")
-            background = QColor("#E4F4EA" if light else "#162B22")
+            border = QColor("#D91E3B" if light else "#FF3048")
+            background = QColor("#FDECEF" if light else "#2B141D")
         else:
-            bg_idle = QColor("#F5F8FB" if light else "#161B23")
-            bg_hover = QColor("#EBF0F6" if light else "#222936")
+            bg_idle = QColor("#FCFBFD" if light else "#1C1820")
+            bg_hover = QColor("#F2EEF6" if light else "#26212C")
             background = self._blend(bg_idle, bg_hover, self._hover)
-            border_idle = QColor(220, 227, 236, 255) if light else QColor(255, 255, 255, 15)
-            border_hover = QColor(197, 210, 224, 255) if light else QColor(255, 255, 255, 34)
+            border_idle = QColor(224, 218, 232, 255) if light else QColor(255, 255, 255, 18)
+            border_hover = QColor(217, 30, 59, 150) if light else QColor(255, 255, 255, 42)
             border = self._blend(border_idle, border_hover, self._hover)
         painter.setPen(QPen(border, 1.4 if active else 1.0))
         painter.setBrush(background)
@@ -1419,12 +1424,11 @@ class SpotifyPlaylistCard(QPushButton):
         cover = QRectF(14, 14, side, cover_h)
         artwork = self._cover_pixmap if self._cover_pixmap is not None else self._artwork
         if artwork is not None and not artwork.isNull():
-            # Soft shadow under the square album artwork inside the card
             painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor(0, 0, 0, 28 if light else 75))
-            painter.drawRoundedRect(cover.translated(0, 4), 11, 11)
+            painter.setBrush(QColor(0, 0, 0, 26 if light else 82))
+            painter.drawRoundedRect(cover.translated(0, 4), 12, 12)
             path = QPainterPath()
-            path.addRoundedRect(cover, 10, 10)
+            path.addRoundedRect(cover, 12, 12)
             painter.save()
             painter.setClipPath(path)
             scaled = self._cover_for_size(artwork, max(side, cover_h))
@@ -1436,30 +1440,38 @@ class SpotifyPlaylistCard(QPushButton):
             if active or self._hover > 0:
                 vignette = QLinearGradient(cover.topLeft(), cover.bottomLeft())
                 vignette.setColorAt(0.0, QColor(0, 0, 0, 0))
-                vignette.setColorAt(0.6, QColor(0, 0, 0, int(14 * self._hover)))
-                vignette.setColorAt(1.0, QColor(0, 0, 0, int(75 * max(0.4, self._hover))))
+                vignette.setColorAt(0.6, QColor(0, 0, 0, int(18 * self._hover)))
+                vignette.setColorAt(1.0, QColor(0, 0, 0, int(88 * max(0.4, self._hover))))
                 painter.fillRect(cover, vignette)
             painter.restore()
             painter.setBrush(Qt.BrushStyle.NoBrush)
             painter.setPen(QPen(QColor(255, 255, 255, 22), 1))
-            painter.drawRoundedRect(cover, 10, 10)
+            painter.drawRoundedRect(cover, 12, 12)
         self._paint_playback_badge(painter, cover)
-        # Spotify-style green floating action button that lifts smoothly on hover
+        # ytm-rs disc play button: crisp white disc with dark glyph (crimson when active)
         lift = (1.0 - self._hover) * 3.5 if not active else 0.0
         btn_size = 40.0
         button = QRectF(cover.right() - btn_size - 8.0, cover.bottom() - btn_size - 8.0 + lift, btn_size, btn_size)
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(0, 0, 0, int(85 + 45 * self._hover)))
+        painter.setBrush(QColor(0, 0, 0, int(90 + 48 * self._hover)))
         painter.drawEllipse(button.translated(0, 3))
-        btn_color = QColor("#1ED760") if (active or self._hover > 0.1) else QColor("#1DB954")
+        if active:
+            btn_color = QColor("#D91E3B" if light else "#FF3048")
+            icon_fg = "#FFFFFF"
+        elif light:
+            btn_color = QColor("#D91E3B" if self._hover > 0.1 else "#16141A")
+            icon_fg = "#FFFFFF"
+        else:
+            btn_color = QColor("#FF3048" if self._hover > 0.1 else "#FFFFFF")
+            icon_fg = "#FFFFFF" if self._hover > 0.1 else "#100D14"
         painter.setBrush(btn_color)
         painter.drawEllipse(button)
         action = "pause" if self.playback_state == "playing" else self.action_icon
-        draw_vector_icon(painter, action, button.adjusted(11, 11, -11, -11), "#0A140E")
+        draw_vector_icon(painter, action, button.adjusted(11, 11, -11, -11), icon_fg)
         title_font = QFont(self.font().family(), 11, QFont.Weight.Bold)
         painter.setFont(title_font)
-        painter.setPen(QColor(("#1F7A46" if light else "#68E59C") if active else
-                              ("#141C26" if light else "#F7F9FC")))
+        painter.setPen(QColor(("#B91630" if light else "#FF6B7D") if active else
+                              ("#16141A" if light else "#F2F0F5")))
         title_y = cover.bottom() + 10
         painter.drawText(QRectF(14, title_y, side, 20), Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft,
                          QFontMetrics(title_font).elidedText(self.title, Qt.TextElideMode.ElideRight, int(side)))
@@ -1467,7 +1479,7 @@ class SpotifyPlaylistCard(QPushButton):
         if subtitle_text:
             sub_font = QFont(self.font().family(), 9, QFont.Weight.Medium)
             painter.setFont(sub_font)
-            painter.setPen(QColor("#5C697C" if light else "#98A4B5"))
+            painter.setPen(QColor("#56525E" if light else "#B2ACBA"))
             painter.drawText(QRectF(14, title_y + 20, side, 18), Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft,
                              QFontMetrics(sub_font).elidedText(subtitle_text, Qt.TextElideMode.ElideRight, int(side)))
         painter.end()
@@ -1577,7 +1589,7 @@ class SpotifyPlaylistCard(QPushButton):
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(QColor(accent.red(), accent.green(), accent.blue(), play_alpha))
         painter.drawEllipse(play_rect)
-        draw_vector_icon(painter, self.action_icon, play_rect.adjusted(10, 10, -10, -10), "#102016")
+        draw_vector_icon(painter, self.action_icon, play_rect.adjusted(10, 10, -10, -10), "#FFFFFF")
         painter.end()
 
 # -------------------------------------------------------------
@@ -6640,11 +6652,11 @@ class ClickableLabel(QLabel):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect())
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(8, 12, 18, 142 if is_current else 150))
+        painter.setBrush(QColor(12, 10, 14, 148 if is_current else 156))
         painter.drawRoundedRect(rect, 8.0, 8.0)
 
         win = self.window()
-        accent = getattr(win, "chameleon_bright", QColor("#1ED760")) if getattr(win, "chameleon_enabled", True) else QColor("#1ED760")
+        accent = getattr(win, "chameleon_bright", QColor("#FF3048")) if getattr(win, "chameleon_enabled", True) else QColor("#FF3048")
         cx, cy = rect.center().x(), rect.center().y()
 
         # Внешнее мягкое свечение вокруг медальона
@@ -6658,10 +6670,10 @@ class ClickableLabel(QLabel):
         painter.setBrush(QBrush(halo))
         painter.drawEllipse(QPointF(cx, cy), 16.5, 16.5)
 
-        # Тёмный стеклянный медальон с неоновым ободком
+        # Тёмный стеклянный медальон с акцентным ободком
         ring_col = QColor(accent)
         ring_col.setAlpha(185 if is_current else 145)
-        painter.setBrush(QColor(11, 16, 23, 222))
+        painter.setBrush(QColor(20, 17, 24, 224))
         painter.setPen(QPen(ring_col, 1.35))
         painter.drawEllipse(QPointF(cx, cy), 13.0, 13.0)
 
@@ -6741,9 +6753,9 @@ class LikesCollageCover(QWidget):
         painter.setClipPath(clip)
 
         grad = QLinearGradient(box.topLeft(), box.bottomRight())
-        grad.setColorAt(0.0, QColor("#5B3DF5"))
-        grad.setColorAt(0.52, QColor("#246B6B"))
-        grad.setColorAt(1.0, QColor("#1DB954"))
+        grad.setColorAt(0.0, QColor("#3A1230"))
+        grad.setColorAt(0.52, QColor("#8E1938"))
+        grad.setColorAt(1.0, QColor("#FF3048"))
         painter.fillPath(clip, grad)
 
         if len(self._covers) >= 4:
@@ -6760,7 +6772,7 @@ class LikesCollageCover(QWidget):
                 s = min(sw, sh)
                 src = QRectF((sw - s) / 2.0, (sh - s) / 2.0, s, s)
                 painter.drawPixmap(cell, pm, src)
-            painter.setPen(QPen(QColor(15, 20, 28, 150), 1.4))
+            painter.setPen(QPen(QColor(18, 14, 22, 155), 1.4))
             painter.drawLine(QPointF(box.center().x(), box.top()), QPointF(box.center().x(), box.bottom()))
             painter.drawLine(QPointF(box.left(), box.center().y()), QPointF(box.right(), box.center().y()))
         elif self._covers:
@@ -6769,19 +6781,19 @@ class LikesCollageCover(QWidget):
             s = min(sw, sh)
             src = QRectF((sw - s) / 2.0, (sh - s) / 2.0, s, s)
             painter.drawPixmap(box, pm, src)
-            painter.fillRect(box, QColor(12, 18, 26, 55))
+            painter.fillRect(box, QColor(18, 14, 22, 58))
 
         # Центральный стеклянный медальон с сердечком
         cx, cy = box.center().x(), box.center().y()
         badge_r = 18.0 if self._covers else 26.0
-        painter.setPen(QPen(QColor(255, 255, 255, 65), 1.2))
-        painter.setBrush(QColor(14, 20, 28, 195 if self._covers else 110))
+        painter.setPen(QPen(QColor(255, 255, 255, 68), 1.2))
+        painter.setBrush(QColor(20, 17, 24, 200 if self._covers else 115))
         painter.drawEllipse(QPointF(cx, cy), badge_r, badge_r)
         heart_side = badge_r * 1.15
         draw_vector_icon(
             painter, "heart",
             QRectF(cx - heart_side / 2.0, cy - heart_side / 2.0, heart_side, heart_side),
-            "#1ED760" if self._covers else "#FFFFFF",
+            "#FF4D63" if self._covers else "#FFFFFF",
         )
         painter.restore()
 
@@ -6920,9 +6932,9 @@ class ExpandedArtwork(QLabel):
         src_rect = QRectF((sw - crop_side) / 2.0, (sh - crop_side) / 2.0, crop_side, crop_side)
 
         # 1. Атмосферное свечение цвета обложки позади конверта
-        accent = getattr(win, "chameleon_bright", QColor("#1ED760")) if getattr(win, "chameleon_enabled", True) else QColor("#1ED760")
+        accent = getattr(win, "chameleon_bright", QColor("#FF3048")) if getattr(win, "chameleon_enabled", True) else QColor("#FF3048")
         glow_color = QColor(accent)
-        glow_color.setAlpha(46)
+        glow_color.setAlpha(48)
         painter.setPen(Qt.PenStyle.NoPen)
         painter.setBrush(glow_color)
         painter.drawRoundedRect(target.adjusted(-4.0, -2.0, 4.0, 5.0), radius + 4.0, radius + 4.0)
@@ -7061,7 +7073,28 @@ class PlayerBackdrop(QWidget):
     def paintEvent(self, event):
         if not self.has_wallpaper:
             painter = QPainter(self)
-            painter.fillRect(self.rect(), QColor("#0B0D10" if self.theme == "dark" else "#E9EDF2"))
+            painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+            light = self.theme == "light"
+            base_bg = QColor("#F6F4F8" if light else "#0C0A0E")
+            painter.fillRect(self.rect(), base_bg)
+            win = self.window()
+            accent = QColor("#FF3048")
+            if getattr(win, "chameleon_enabled", True) and hasattr(win, "chameleon_bright"):
+                accent = QColor(win.chameleon_bright)
+            # Мягкий атмосферный градиент в стиле ytm-rs позади панелей
+            w, h = float(max(1, self.width())), float(max(1, self.height()))
+            g1 = QRadialGradient(QPointF(w * 0.18, h * 0.12), max(w, h) * 0.62)
+            c1 = QColor(accent)
+            c1.setAlpha(24 if light else 34)
+            g1.setColorAt(0.0, c1)
+            g1.setColorAt(1.0, QColor(0, 0, 0, 0))
+            painter.fillRect(self.rect(), g1)
+            g2 = QRadialGradient(QPointF(w * 0.85, h * 0.90), max(w, h) * 0.55)
+            c2 = QColor("#9E1C4A" if not light else "#D91E3B")
+            c2.setAlpha(14 if light else 22)
+            g2.setColorAt(0.0, c2)
+            g2.setColorAt(1.0, QColor(0, 0, 0, 0))
+            painter.fillRect(self.rect(), g2)
             painter.end()
             return
         key = (self.size(), self.devicePixelRatioF(), self.theme, self.dim)
@@ -7072,7 +7105,7 @@ class PlayerBackdrop(QWidget):
             if max(pixels.width(), pixels.height()) > 2048:
                 pixels = pixels.scaled(2048, 2048, Qt.AspectRatioMode.KeepAspectRatio)
             bitmap = QPixmap(pixels)
-            bitmap.fill(QColor("#0B0D10" if self.theme == "dark" else "#E9EDF2"))
+            bitmap.fill(QColor("#F6F4F8" if self.theme == "light" else "#0C0A0E"))
             if self.has_wallpaper:
                 painter = QPainter(bitmap)
                 painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
@@ -7218,9 +7251,9 @@ class AnimatedNavButton(QPushButton):
         self._service_artwork = make_service_artwork(source, 76)
         self._collapsed = False
         self._theme = "dark"
-        self._base_color = QColor("#F4F7FB")
+        self._base_color = QColor("#F2F0F5")
         self._hover_color = QColor("#FFFFFF")
-        self._active_color = QColor("#1ED760")
+        self._active_color = QColor("#FFFFFF")
         self._text_color = QColor(self._base_color)
         self._color_animation = QVariantAnimation(self)
         self._color_animation.setDuration(180)
@@ -7247,13 +7280,13 @@ class AnimatedNavButton(QPushButton):
     def set_theme(self, theme):
         self._theme = "light" if theme == "light" else "dark"
         if self._theme == "light":
-            self._base_color = QColor("#141C26")
-            self._hover_color = QColor("#141C26")
-            self._active_color = QColor("#167A40")
+            self._base_color = QColor("#16141A")
+            self._hover_color = QColor("#16141A")
+            self._active_color = QColor("#B91630")
         else:
-            self._base_color = QColor("#F4F7FB")
+            self._base_color = QColor("#F2F0F5")
             self._hover_color = QColor("#FFFFFF")
-            self._active_color = QColor("#1ED760")
+            self._active_color = QColor("#FF6B7D")
         self._animate_color(self._active_color if self.isChecked() else
                             (self._hover_color if self.underMouse() else self._base_color))
         self.update()
@@ -7287,17 +7320,17 @@ class AnimatedNavButton(QPushButton):
         rect = QRectF(self.rect()).adjusted(1.0, 1.0, -1.0, -1.0)
         if self.isChecked() or self.underMouse() or self.isDown():
             if self._theme == "light":
-                background = QColor("#E2F3E8" if self.isChecked() else ("#DCE5EE" if self.isDown() else "#EDF2F7"))
-                border = QColor("#A9DBC0" if self.isChecked() else "#D7E0EA")
+                background = QColor("#FDECEF" if self.isChecked() else ("#EAE5F1" if self.isDown() else "#F2EEF6"))
+                border = QColor("#F2B8C2" if self.isChecked() else "#E2DCEB")
             else:
-                background = QColor("#162920" if self.isChecked() else ("#222B37" if self.isDown() else "#1A212C"))
-                border = QColor("#29543D" if self.isChecked() else "#26303F")
+                background = QColor("#291922" if self.isChecked() else ("#2A2530" if self.isDown() else "#221D27"))
+                border = QColor(255, 80, 101, 90) if self.isChecked() else QColor(255, 255, 255, 24)
             painter.setPen(QPen(border, 1.0))
             painter.setBrush(background)
             painter.drawRoundedRect(rect, 9.0, 9.0)
         if self.isChecked():
             painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor("#1DB954"))
+            painter.setBrush(QColor("#D91E3B" if self._theme == "light" else "#FF3048"))
             indicator = QRectF(rect.left() + 1.0, rect.top() + 10.0,
                                3.0, max(12.0, rect.height() - 20.0))
             painter.drawRoundedRect(indicator, 1.5, 1.5)
@@ -7322,7 +7355,7 @@ class AnimatedNavButton(QPushButton):
             sub_font.setPixelSize(11)
             sub_font.setWeight(QFont.Weight.Medium)
             painter.setFont(sub_font)
-            painter.setPen(QColor("#5C697C" if self._theme == "light" else "#8F9BAE"))
+            painter.setPen(QColor("#56525E" if self._theme == "light" else "#B2ACBA"))
             sub_rect = QRect(text_left, 25, text_w, 17)
             painter.drawText(
                 sub_rect,
@@ -7418,8 +7451,8 @@ class SidebarMediaItem(QPushButton):
             pm.fill(Qt.GlobalColor.transparent)
             p = QPainter(pm)
             p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-            p.setBrush(QColor(22, 32, 42, 235))
-            p.setPen(QPen(QColor("#1DB954"), 1.3))
+            p.setBrush(QColor(28, 24, 32, 238))
+            p.setPen(QPen(QColor("#FF3048"), 1.3))
             p.drawRoundedRect(QRectF(1, 1, 174, 36), 9, 9)
             p.setPen(QColor("#F2F6FA"))
             font = QFont(self.font())
@@ -7499,25 +7532,25 @@ class SidebarMediaItem(QPushButton):
         hovered = self.underMouse() or self.isDown()
         active = self._playing or self._active_selected
         if self._drop_hover:
-            bg = QColor("#D5F2E0" if light else "#1C3B2B")
-            border = QColor("#1DB954")
+            bg = QColor("#FDECEF" if light else "#2B141D")
+            border = QColor("#D91E3B" if light else "#FF3048")
             painter.setPen(QPen(border, 1.6))
             painter.setBrush(bg)
             painter.drawRoundedRect(rect, 9.0, 9.0)
         elif active or hovered:
             if light:
-                bg = QColor("#E2F3E8" if active else ("#DCE5EE" if self.isDown() else "#EDF2F7"))
-                border = QColor("#A9DBC0" if active else "#D7E0EA")
+                bg = QColor("#FDECEF" if active else ("#EAE5F1" if self.isDown() else "#F2EEF6"))
+                border = QColor("#F2B8C2" if active else "#E2DCEB")
             else:
-                bg = QColor("#162920" if active else ("#222B37" if self.isDown() else "#1A212C"))
-                border = QColor("#29543D" if active else "#26303F")
+                bg = QColor("#291922" if active else ("#2A2530" if self.isDown() else "#221D27"))
+                border = QColor(255, 80, 101, 90) if active else QColor(255, 255, 255, 24)
             painter.setPen(QPen(border, 1.0))
             painter.setBrush(bg)
             painter.drawRoundedRect(rect, 9.0, 9.0)
 
         if self._active_selected and not self._playing:
             painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor("#1DB954"))
+            painter.setBrush(QColor("#D91E3B" if light else "#FF3048"))
             indicator = QRectF(rect.left() + 1.0, rect.top() + 10.0,
                                3.0, max(12.0, rect.height() - 20.0))
             painter.drawRoundedRect(indicator, 1.5, 1.5)
@@ -7531,9 +7564,9 @@ class SidebarMediaItem(QPushButton):
         title_font.setWeight(QFont.Weight.Bold if active else QFont.Weight.DemiBold)
         painter.setFont(title_font)
         if self._playing or self._active_selected:
-            title_color = QColor("#167A40" if light else "#1ED760")
+            title_color = QColor("#B91630" if light else "#FF6B7D")
         else:
-            title_color = QColor("#141C26" if light else "#F4F7FB")
+            title_color = QColor("#16141A" if light else "#F2F0F5")
         painter.setPen(title_color)
         title_rect = QRect(text_left, 5 if self.is_folder else 7, text_w, 18)
         painter.drawText(
@@ -7546,7 +7579,7 @@ class SidebarMediaItem(QPushButton):
         sub_font.setPixelSize(10 if self.is_folder else 11)
         sub_font.setWeight(QFont.Weight.Medium)
         painter.setFont(sub_font)
-        painter.setPen(QColor("#5C697C" if light else "#8F9BAE"))
+        painter.setPen(QColor("#56525E" if light else "#B2ACBA"))
         sub_rect = QRect(text_left, 23 if self.is_folder else 25, text_w, 16)
         painter.drawText(
             sub_rect,
@@ -7556,7 +7589,7 @@ class SidebarMediaItem(QPushButton):
 
         if self.is_folder:
             chevron = "▸" if self.folder_collapsed else "▾"
-            painter.setPen(QColor("#647285" if light else "#9DA8B8"))
+            painter.setPen(QColor("#56525E" if light else "#B2ACBA"))
             chev_font = QFont(self.font())
             chev_font.setPixelSize(12)
             chev_font.setWeight(QFont.Weight.Bold)
@@ -7565,7 +7598,7 @@ class SidebarMediaItem(QPushButton):
                              Qt.AlignmentFlag.AlignCenter, chevron)
         elif self._playing:
             painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor("#1ED760"))
+            painter.setBrush(QColor("#D91E3B" if light else "#FF3048"))
             dot = QRectF(self.width() - 14, self.height() / 2 - 4, 8, 8)
             painter.drawEllipse(dot)
         painter.end()
@@ -7677,7 +7710,7 @@ class TrackIndexIndicator(QLabel):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         win = self.window()
-        accent = getattr(win, "chameleon_bright", QColor("#1DB954")) if getattr(win, "chameleon_enabled", True) else QColor("#1DB954")
+        accent = getattr(win, "chameleon_bright", QColor("#FF3048")) if getattr(win, "chameleon_enabled", True) else QColor("#FF3048")
 
         size = min(self.width(), self.height()) - 6.0
         size = max(12.0, min(15.0, size))
@@ -7725,11 +7758,11 @@ class CompactNowPlayingBadge(QLabel):
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         rect = QRectF(self.rect())
         painter.setPen(Qt.PenStyle.NoPen)
-        painter.setBrush(QColor(8, 12, 18, 142))
+        painter.setBrush(QColor(12, 10, 14, 148))
         painter.drawRoundedRect(rect, 8.0, 8.0)
 
         win = self.window()
-        accent = getattr(win, "chameleon_bright", QColor("#1ED760")) if getattr(win, "chameleon_enabled", True) else QColor("#1ED760")
+        accent = getattr(win, "chameleon_bright", QColor("#FF3048")) if getattr(win, "chameleon_enabled", True) else QColor("#FF3048")
         cx = rect.center().x()
         cy = rect.center().y()
         med_r = min(13.0, min(rect.width(), rect.height()) * 0.34)
@@ -7748,7 +7781,7 @@ class CompactNowPlayingBadge(QLabel):
         # Тёмный стеклянный кружок с тонким светящимся ободком
         ring_col = QColor(accent)
         ring_col.setAlpha(190)
-        painter.setBrush(QColor(11, 16, 23, 224))
+        painter.setBrush(QColor(20, 17, 24, 224))
         painter.setPen(QPen(ring_col, 1.35))
         painter.drawEllipse(QPointF(cx, cy), med_r, med_r)
 
@@ -7911,7 +7944,7 @@ class TrackRow(QWidget):
                 self.favorite_button.setObjectName("rowFavorite")
                 self.favorite_button.setIcon(control_icon(
                     "heart" if is_favorite else "heart-outline",
-                    "#1DB954" if is_favorite else "#B3B3B3", 22
+                    "#FF3048" if is_favorite else "#B2ACBA", 22
                 ))
                 self.favorite_button.setIconSize(QSize(19, 19))
                 self.favorite_button.setFixedSize(32, 32)
@@ -7973,7 +8006,7 @@ class TrackRow(QWidget):
             self.favorite_button = QPushButton("")
             self.favorite_button.setObjectName("rowFavorite")
             self.favorite_button.setIcon(control_icon("heart" if is_favorite else "heart-outline",
-                                                      "#1DB954" if is_favorite else "#B3B3B3", 24))
+                                                      "#FF3048" if is_favorite else "#B2ACBA", 24))
             self.favorite_button.setIconSize(QSize(22, 22))
             self.favorite_button.setFixedSize(36, 36)
             self.favorite_button.setCheckable(True)
@@ -8164,8 +8197,8 @@ class TrackRow(QWidget):
         pm.fill(Qt.GlobalColor.transparent)
         p = QPainter(pm)
         p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-        p.setBrush(QColor(20, 27, 36, 240))
-        p.setPen(QPen(QColor("#1DB954"), 1.5))
+        p.setBrush(QColor(28, 24, 32, 242))
+        p.setPen(QPen(QColor("#FF3048"), 1.5))
         p.drawRoundedRect(QRectF(1, 1, badge_w - 2, badge_h - 2), 11, 11)
         cover_pm = self.thumbnail_label.pixmap() if hasattr(self, "thumbnail_label") else None
         if cover_pm is not None and not cover_pm.isNull():
@@ -8339,9 +8372,9 @@ class DroppableTrackListWidget(QListWidget):
             painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
             y = int(self._drop_indicator_y)
             w = self.viewport().width()
-            painter.setPen(QPen(QColor("#1ED760"), 2.4))
+            painter.setPen(QPen(QColor("#FF3048"), 2.4))
             painter.drawLine(14, y, max(20, w - 14), y)
-            painter.setBrush(QColor("#1ED760"))
+            painter.setBrush(QColor("#FF3048"))
             painter.setPen(Qt.PenStyle.NoPen)
             painter.drawEllipse(QPointF(14, y), 4.0, 4.0)
             painter.drawEllipse(QPointF(max(20, w - 14), y), 4.0, 4.0)
@@ -8355,19 +8388,19 @@ def make_placeholder(side=240):
     p.setRenderHint(QPainter.RenderHint.Antialiasing)
     radius = max(8.0, side * 0.08)
 
-    # Благородный тёмно-графитовый фон в стиле Spotify вместо кислотно-зелёного квадрата
+    # Глубокий сливово-графитовый фон в стиле ytm-rs
     bg = QLinearGradient(0, 0, side, side)
-    bg.setColorAt(0.0, QColor("#222834"))
-    bg.setColorAt(0.55, QColor("#161B24"))
-    bg.setColorAt(1.0, QColor("#0E1218"))
+    bg.setColorAt(0.0, QColor("#26222D"))
+    bg.setColorAt(0.55, QColor("#1C1820"))
+    bg.setColorAt(1.0, QColor("#120F16"))
     p.setBrush(QBrush(bg))
     p.setPen(Qt.PenStyle.NoPen)
     p.drawRoundedRect(QRectF(0, 0, side, side), radius, radius)
 
     # Мягкое радиальное свечение в центре
     glow = QRadialGradient(side * 0.5, side * 0.48, side * 0.46)
-    glow.setColorAt(0.0, QColor(29, 185, 84, 34))
-    glow.setColorAt(0.65, QColor(29, 185, 84, 10))
+    glow.setColorAt(0.0, QColor(255, 48, 72, 34))
+    glow.setColorAt(0.65, QColor(255, 48, 72, 10))
     glow.setColorAt(1.0, QColor(0, 0, 0, 0))
     p.setBrush(QBrush(glow))
     p.drawRoundedRect(QRectF(0, 0, side, side), radius, radius)
@@ -8694,9 +8727,9 @@ def control_icon(name, color="#D4CDD5", side=32):
 def menu_action_icon(name, theme="dark", accent=False):
     """Создаёт чёткую векторную иконку для пунктов QMenu с подсветкой при наведении."""
     light = theme == "light"
-    normal_color = ("#187941" if accent else "#334152") if light else ("#5CE092" if accent else "#D6E0EE")
-    active_color = "#167A40" if light else "#66E099"
-    disabled_color = "#9AA6B8" if light else "#556274"
+    normal_color = ("#D91E3B" if accent else "#383342") if light else ("#FF5065" if accent else "#DCD7E3")
+    active_color = "#B91630" if light else "#FF6B7D"
+    disabled_color = "#958FA0" if light else "#665E70"
     icon = QIcon()
     for mode, color in (
         (QIcon.Mode.Normal, normal_color),
@@ -8773,7 +8806,7 @@ class ClickSlider(QSlider):
             if has_range else 0
         )
         chameleon_on = getattr(win, "chameleon_enabled", True)
-        base_accent = getattr(win, "chameleon_bright", QColor("#1ED760")) if chameleon_on else QColor("#1ED760" if hovered and not light else ("#21834C" if light else "#1DB954"))
+        base_accent = getattr(win, "chameleon_bright", QColor("#FF3048")) if chameleon_on else QColor("#FF4D63" if hovered and not light else ("#D91E3B" if light else "#FF3048"))
         color = QColor(base_accent)
         if not self.isEnabled():
             color.setAlpha(185)
@@ -8781,16 +8814,16 @@ class ClickSlider(QSlider):
         is_seek = self.objectName() == "seekSlider"
         viz_on = getattr(win, "visualizer_enabled", True)
         if is_seek and viz_on and rail.width() >= 90:
-            # Красивая звуковая волна (SoundCloud / Yandex Music style) с уникальным профилем трека
+            # Красивая звуковая волна (ytm-rs / SoundCloud) с уникальным профилем трека
             seed = int(getattr(self, "_wave_seed", 42) or 42)
             bar_step = 5.2
             num_bars = max(16, int(rail.width() // bar_step))
             bar_w = 2.5
             cy = self.height() / 2.0
             max_amp = max(4.5, min(7.2, self.height() * 0.45)) if hovered else max(3.6, min(5.8, self.height() * 0.36))
-            unplayed_col = QColor("#B9C5D4" if light else "#384354")
+            unplayed_col = QColor("#D2CCE0" if light else "#3D3748")
             if not light:
-                unplayed_col.setAlpha(155)
+                unplayed_col.setAlpha(165)
             hover_x = self._hover_x if (hovered and self._hover_x is not None) else -1.0
             painter.setPen(Qt.PenStyle.NoPen)
             for idx in range(num_bars):
@@ -8815,7 +8848,7 @@ class ClickSlider(QSlider):
                 painter.drawRoundedRect(QRectF(bx, cy - amp, bar_w, amp * 2.0), 1.2, 1.2)
         else:
             painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor("#CFD8E3" if light else "#323B48"))
+            painter.setBrush(QColor("#D5CFE0" if light else "#383242"))
             painter.drawRoundedRect(rail, rail_h / 2.0, rail_h / 2.0)
             if self.isEnabled() or (has_range and self.value() > self.minimum()):
                 painter.setBrush(color)
@@ -8835,7 +8868,7 @@ class ClickSlider(QSlider):
                     painter.setBrush(halo)
                     painter.drawEllipse(thumb_center, glow_r, glow_r)
             thumb_r = 5.6 if hovered else 4.6
-            painter.setBrush(color if light else QColor("#F5F8FC"))
+            painter.setBrush(color if light else QColor("#F2F0F5"))
             painter.drawEllipse(thumb_center, thumb_r, thumb_r)
         painter.end()
 
@@ -8885,21 +8918,21 @@ class MenuChoice(QPushButton):
         self.menu_popup.setObjectName("settingsDarkMenu")
         self.menu_popup.setStyleSheet("""
             QMenu {
-                background: #1A2029; color: #F4F7FA;
-                border: 1px solid #2F3947; border-radius: 10px; padding: 6px;
+                background: #26222A; color: #F2F0F5;
+                border: 1px solid #352F3D; border-radius: 10px; padding: 6px;
             }
             QMenu::item {
                 padding: 10px 22px 10px 13px; border: none;
                 margin: 2px 1px; border-radius: 8px;
                 background: transparent;
             }
-            QMenu::item:selected { background: #23382D; color: #66E099; }
+            QMenu::item:selected { background: #3D1C26; color: #FF6B7D; }
             QMenu::separator { height: 0px; }
         """)
         palette = self.menu_popup.palette()
-        palette.setColor(QPalette.ColorRole.Window, QColor('#1A2029'))
-        palette.setColor(QPalette.ColorRole.Base, QColor('#1A2029'))
-        palette.setColor(QPalette.ColorRole.Text, QColor('#F4F7FA'))
+        palette.setColor(QPalette.ColorRole.Window, QColor('#26222A'))
+        palette.setColor(QPalette.ColorRole.Base, QColor('#26222A'))
+        palette.setColor(QPalette.ColorRole.Text, QColor('#F2F0F5'))
         self.menu_popup.setPalette(palette)
         for title, value in self.options:
             action = self.menu_popup.addAction(title)
@@ -8967,7 +9000,7 @@ class RotatingCover(QLabel):
 
 
 class WaveRings(QWidget):
-    """Зелёные звуковые волны с анимированным радиусом."""
+    """Алые звуковые волны в стиле ytm-rs с анимированным радиусом."""
     def __init__(self, parent=None):
         super().__init__(parent)
         self._phase = 0.0
@@ -8998,7 +9031,7 @@ class WaveRings(QWidget):
             phase = (self._phase + index / 3.0) % 1.0
             radius = 30 + phase * max_radius
             alpha = int(130 * (1.0 - phase))
-            pen = QPen(QColor(29, 185, 84, alpha), 2.0)
+            pen = QPen(QColor(255, 48, 72, alpha), 2.0)
             painter.setPen(pen)
             painter.setBrush(Qt.BrushStyle.NoBrush)
             painter.drawEllipse(QPointF(center.x(), center.y()), radius, radius)
@@ -9478,117 +9511,117 @@ class SettingsDialog(QDialog):
         root.addLayout(buttons)
 
         self.setStyleSheet("""
-            /* Делаем фон диалога сплошным в единой палитре Aurora. */
+            /* Палитра настроек ytm-rs (сливово-угольная тёмная + алый акцент). */
             QDialog#settingsDialog {
-                background-color: #0E1217;
-                color: #F2F5F9;
+                background-color: #0C0A0E;
+                color: #F2F0F5;
             }
-            QWidget { color: #F2F5F9; }
+            QWidget { color: #F2F0F5; }
             QLabel, QTabWidget#settingsTabs { background: transparent; }
             QWidget#settingsGeneral,
             QWidget#settingsPlayback,
             QWidget#settingsServices,
             QWidget#settingsNetwork,
             QWidget#settingsBackground {
-                background-color: #151A22;
+                background-color: #18141D;
             }
             QLabel#wallpaperPreview {
-                background: #1C222D; border: 1px solid #2A3342;
-                border-radius: 12px; color: #9DA9BA;
+                background: #221D28; border: 1px solid #352F3D;
+                border-radius: 12px; color: #B2ACBA;
             }
             QLabel#settingsTitle { font-size: 24px; font-weight: 800; color: #FFFFFF; }
-            QLabel#settingsHint { color: #9AA6B8; font-size: 10pt; }
-            QLabel#settingsGroup { color: #5CE092; font-size: 9.5pt; font-weight: 800; letter-spacing: 0.8px; }
-            QLabel#settingsField { font-size: 10pt; color: #DDE4EE; font-weight: 500; }
+            QLabel#settingsHint { color: #B2ACBA; font-size: 10pt; }
+            QLabel#settingsGroup { color: #FF5065; font-size: 9.5pt; font-weight: 800; letter-spacing: 0.8px; }
+            QLabel#settingsField { font-size: 10pt; color: #E5E1EC; font-weight: 500; }
             QLineEdit#settingsPathField {
-                background: #1C232E; border: 1px solid #2E3846; border-radius: 10px;
-                color: #DCE5F2; padding: 8px 12px; font-size: 9.5pt;
+                background: #221D28; border: 1px solid #352F3D; border-radius: 10px;
+                color: #F2F0F5; padding: 8px 12px; font-size: 9.5pt;
             }
             QTabWidget::pane {
-                border: 1px solid #252E3B;
-                background: #151A22; border-radius: 14px;
+                border: 1px solid #2A2432;
+                background: #18141D; border-radius: 14px;
             }
             QTabBar { background: transparent; }
             QTabBar::tab {
-                background: transparent; color: #9AA6B8;
+                background: transparent; color: #B2ACBA;
                 border: none; padding: 10px 18px; margin-right: 6px;
                 border-radius: 9px; font-weight: 600;
             }
-            QTabBar::tab:hover { color: #FFFFFF; background: #1B222C; }
+            QTabBar::tab:hover { color: #FFFFFF; background: #241F2B; }
             QTabBar::tab:selected {
-                background: #1E352A; color: #66E099;
+                background: #331822; color: #FF6B7D;
                 border-radius: 9px; font-weight: 700;
             }
             QPushButton#settingsPicker {
-                text-align: left; background: #1C232E;
-                border: 1px solid #2E3846; border-radius: 10px;
-                color: #F4F7FA; padding: 9px 13px; font-weight: 650;
+                text-align: left; background: #221D28;
+                border: 1px solid #352F3D; border-radius: 10px;
+                color: #F2F0F5; padding: 9px 13px; font-weight: 650;
             }
             QPushButton#settingsPicker:hover {
-                background: #232C3A; border-color: #5CE092;
+                background: #2C2634; border-color: #FF4D63;
             }
             QPushButton#settingsPicker::menu-indicator { image: none; width: 0; }
-            QCheckBox { spacing: 10px; color: #E3E9F2; }
+            QCheckBox { spacing: 10px; color: #E8E4F0; }
             QCheckBox::indicator {
                 width: 18px; height: 18px;
-                background: #1C232E; border: 1px solid #455163;
+                background: #221D28; border: 1px solid #4A4254;
                 border-radius: 5px;
             }
             QCheckBox::indicator:checked {
-                background: #1DB954; border: 1px solid #1DB954;
+                background: #FF3048; border: 1px solid #FF3048;
             }
             QSlider::groove:horizontal {
-                height: 5px; background: #323B48; border-radius: 2.5px;
+                height: 5px; background: #383242; border-radius: 2.5px;
             }
-            QSlider::sub-page:horizontal { background: #5CE092; border-radius: 2.5px; }
+            QSlider::sub-page:horizontal { background: #FF3048; border-radius: 2.5px; }
             QSlider::handle:horizontal {
-                background: #F5F8FC; width: 14px;
+                background: #F2F0F5; width: 14px;
                 margin: -5px 0; border-radius: 7px;
             }
             QPushButton#settingsCancel, QPushButton#settingsSave {
-                border: 1px solid #2E3846; border-radius: 10px;
+                border: 1px solid #352F3D; border-radius: 10px;
                 padding: 11px 22px; font-weight: 700;
-                background: #1C232E; color: #F2F5F9;
+                background: #221D28; color: #F2F0F5;
             }
-            QPushButton#settingsSave { background: #1DB954; color: #0C1911; border: none; }
-            QPushButton#settingsCancel:hover { background: #252E3C; border-color: #465366; }
-            QPushButton#settingsSave:hover { background: #36DC72; }
+            QPushButton#settingsSave { background: #FF3048; color: #FFFFFF; border: none; }
+            QPushButton#settingsCancel:hover { background: #2D2736; border-color: #544B61; }
+            QPushButton#settingsSave:hover { background: #FF4D63; }
         """)
         if player.theme == "light":
             self.setStyleSheet(self.styleSheet() + """
-                QDialog#settingsDialog { background: #F2F5F9; color: #18202A; }
-                QWidget { color: #18202A; }
+                QDialog#settingsDialog { background: #F6F4F8; color: #16141A; }
+                QWidget { color: #16141A; }
                 QWidget#settingsGeneral, QWidget#settingsPlayback, QWidget#settingsServices,
                 QWidget#settingsNetwork, QWidget#settingsBackground, QTabWidget#settingsTabs::pane {
-                    background: #FFFFFF; border-color: #D8E0EA;
+                    background: #FCFBFD; border-color: #E2DCEB;
                 }
-                QLabel#wallpaperPreview { background: #EAF0F6; border-color: #D5DEE8; color: #58667A; }
-                QLabel#settingsTitle { color: #141C26; }
-                QLabel#settingsHint { color: #5E6B7E; }
-                QLabel#settingsGroup { color: #187941; }
-                QLabel#settingsField { color: #263242; }
+                QLabel#wallpaperPreview { background: #F1EEF6; border-color: #DCD6E5; color: #56525E; }
+                QLabel#settingsTitle { color: #16141A; }
+                QLabel#settingsHint { color: #56525E; }
+                QLabel#settingsGroup { color: #D91E3B; }
+                QLabel#settingsField { color: #26222E; }
                 QLineEdit#settingsPathField {
-                    background: #F4F7FA; border-color: #D4DCE7; color: #18202A;
+                    background: #F4F1F8; border-color: #DCD6E5; color: #16141A;
                 }
-                QTabWidget::pane { border-color: #D8E0EA; background: #FFFFFF; }
-                QTabBar::tab { color: #5E6B7E; }
-                QTabBar::tab:hover { background: #E9EFF6; color: #141C26; }
-                QTabBar::tab:selected { background: #E1F3E8; color: #167A40; }
-                QPushButton#settingsPicker { background: #F4F7FA; border-color: #D4DCE7; color: #18202A; }
-                QPushButton#settingsPicker:hover { background: #FFFFFF; border-color: #21834C; }
-                QCheckBox { color: #222E3D; }
-                QCheckBox::indicator { background: #FFFFFF; border-color: #B8C4D4; }
-                QSlider::groove:horizontal { background: #CFD8E3; }
-                QSlider::sub-page:horizontal { background: #21834C; }
-                QSlider::handle:horizontal { background: #21834C; }
-                QPushButton#settingsCancel { background: #E7EDF4; color: #222E3D; border-color: #D0DAE6; }
-                QPushButton#settingsCancel:hover { background: #DCE5F0; }
-                QPushButton#settingsSave { background: #1DB954; color: #FFFFFF; }
-                QPushButton#settingsSave:hover { background: #189E47; }
+                QTabWidget::pane { border-color: #E2DCEB; background: #FCFBFD; }
+                QTabBar::tab { color: #56525E; }
+                QTabBar::tab:hover { background: #EFEBF5; color: #16141A; }
+                QTabBar::tab:selected { background: #FDECEF; color: #B91630; }
+                QPushButton#settingsPicker { background: #F4F1F8; border-color: #DCD6E5; color: #16141A; }
+                QPushButton#settingsPicker:hover { background: #FFFFFF; border-color: #D91E3B; }
+                QCheckBox { color: #221E2A; }
+                QCheckBox::indicator { background: #FFFFFF; border-color: #C4BCCF; }
+                QSlider::groove:horizontal { background: #D5CFE0; }
+                QSlider::sub-page:horizontal { background: #D91E3B; }
+                QSlider::handle:horizontal { background: #D91E3B; }
+                QPushButton#settingsCancel { background: #ECE7F2; color: #221E2A; border-color: #D7D0E1; }
+                QPushButton#settingsCancel:hover { background: #E3DCEB; }
+                QPushButton#settingsSave { background: #D91E3B; color: #FFFFFF; }
+                QPushButton#settingsSave:hover { background: #B91630; }
             """)
-            light_menu = """QMenu { background: #FFFFFF; color: #18202A; border: 1px solid #D5DEE8; border-radius: 10px; padding: 6px; }
+            light_menu = """QMenu { background: #FFFFFF; color: #16141A; border: 1px solid #DCD6E5; border-radius: 10px; padding: 6px; }
                 QMenu::item { padding: 10px 20px; border: none; border-radius: 7px; }
-                QMenu::item:selected { background: #E2F3E8; color: #167A40; }"""
+                QMenu::item:selected { background: #FDECEF; color: #B91630; }"""
             for popup in self.findChildren(QMenu):
                 popup.setStyleSheet(light_menu)
 
@@ -9802,8 +9835,8 @@ class Toast(QLabel):
         self.setWordWrap(True)
         self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
         self.setStyleSheet(
-            "background: rgba(18, 23, 31, 242); color: #F4F7FA; "
-            "border: 1px solid rgba(92, 224, 146, 95); border-radius: 12px; padding: 12px 15px; font-weight: 600;"
+            "background: rgba(28, 24, 32, 244); color: #F2F0F5; "
+            "border: 1px solid rgba(255, 80, 101, 110); border-radius: 12px; padding: 12px 15px; font-weight: 600;"
         )
         self.opacity = QGraphicsOpacityEffect(self)
         self.setGraphicsEffect(self.opacity)
@@ -9944,8 +9977,8 @@ class DownloadWorker(QThread):
 class PlayerBar(QFrame):
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.accent = QColor("#243F35")
-        self.accent_bright = QColor("#1ED760")
+        self.accent = QColor("#3A1624")
+        self.accent_bright = QColor("#FF3048")
         self._viz_phase = 0.0
         self._viz_energy = 0.0
         self._viz_timer = QTimer(self)
@@ -10004,8 +10037,8 @@ class PlayerBar(QFrame):
 
     def set_cover_accent(self, pixmap):
         if pixmap is None or pixmap.isNull():
-            self.accent = QColor("#243F35")
-            self.accent_bright = QColor("#1ED760")
+            self.accent = QColor("#3A1624")
+            self.accent_bright = QColor("#FF3048")
         else:
             image = pixmap.toImage().scaled(12, 12)
             colors = [image.pixelColor(x, y) for x in range(12) for y in range(12)]
@@ -10014,7 +10047,7 @@ class PlayerBar(QFrame):
             self.accent = avg
             h, s, l, _ = avg.getHsl()
             if h < 0:
-                self.accent_bright = QColor("#1ED760")
+                self.accent_bright = QColor("#FF3048")
             else:
                 boosted = QColor.fromHsl(h, max(165, min(245, int(s * 1.45))), max(135, min(175, int(l * 1.25))))
                 self.accent_bright = boosted
@@ -10030,8 +10063,8 @@ class PlayerBar(QFrame):
         win = self.window()
         light = getattr(win, "theme", "dark") == "light"
         chameleon_on = getattr(win, "chameleon_enabled", True)
-        base_col = QColor(self.accent if chameleon_on else QColor("#1C3B2B"))
-        bright_col = QColor(self.accent_bright if chameleon_on else QColor("#1ED760"))
+        base_col = QColor(self.accent if chameleon_on else QColor("#3A1624"))
+        bright_col = QColor(self.accent_bright if chameleon_on else QColor("#FF3048"))
 
         color = QColor(base_col)
         color.setAlpha(32 if light else 68)
@@ -10086,7 +10119,7 @@ class CoverPopupPage(QWidget):
 
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.accent = QColor("#243F35")
+        self.accent = QColor("#3A1624")
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
         self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
         self.setStyleSheet("background: transparent; border: none;")
@@ -10208,10 +10241,10 @@ class MiniPlayer(PlayerBar):
         path = QPainterPath()
         path.addRoundedRect(bounds, 14, 14)
         light = self.theme == "light"
-        painter.fillPath(path, QColor("#FFFFFF" if light else "#151921"))
+        painter.fillPath(path, QColor("#FCFBFD" if light else "#141118"))
         gradient = QLinearGradient(0, 0, self.width(), self.height())
         accent = QColor(self.accent)
-        accent.setAlpha(24 if light else 52)
+        accent.setAlpha(24 if light else 54)
         gradient.setColorAt(0.0, accent)
         accent_mid = QColor(self.accent)
         accent_mid.setAlpha(8 if light else 18)
@@ -10219,23 +10252,23 @@ class MiniPlayer(PlayerBar):
         accent.setAlpha(0)
         gradient.setColorAt(1.0, accent)
         painter.fillPath(path, gradient)
-        painter.setPen(QPen(QColor("#D5DEE8" if light else "#2D3644"), 1))
+        painter.setPen(QPen(QColor("#DED9E6" if light else "#2C2634"), 1))
         painter.drawPath(path)
         painter.end()
 
     def apply_theme(self):
         self.theme = self.owner.theme
         light = self.theme == "light"
-        background, foreground, muted = ("#FFFFFF", "#18202A", "#606D80") if light else ("#151921", "#F5F7FA", "#A6B1C2")
+        background, foreground, muted = ("#FCFBFD", "#16141A", "#56525E") if light else ("#141118", "#F2F0F5", "#B2ACBA")
         self.setStyleSheet(f"""
-            QFrame#miniPlayer {{ background: {background}; border: 1px solid {'#D5DEE8' if light else '#2D3644'}; border-radius: 14px; }}
+            QFrame#miniPlayer {{ background: {background}; border: 1px solid {'#DED9E6' if light else '#2C2634'}; border-radius: 14px; }}
             QLabel {{ color: {foreground}; background: transparent; border: none; }}
             QLabel#miniTitle {{ font-size: 14px; font-weight: 700; }}
             QLabel#miniStatus, QLabel#miniArtist {{ color: {muted}; font-size: 11px; }}
             QPushButton {{ background: transparent; color: {foreground}; border: none; border-radius: 8px; padding: 0; }}
-            QPushButton:hover {{ background: {'#E8F1EC' if light else '#252F38'}; }}
-            QPushButton#miniPlay {{ background: #1DB954; border-radius: 20px; }}
-            QPushButton#miniPlay:hover {{ background: #1ED760; }}
+            QPushButton:hover {{ background: {'#FDECEF' if light else '#282230'}; }}
+            QPushButton#miniPlay {{ background: {'#16141A' if light else '#FFFFFF'}; border-radius: 20px; }}
+            QPushButton#miniPlay:hover {{ background: {'#D91E3B' if light else '#E8E4EC'}; }}
         """)
         self.previous_button.setIcon(control_icon("previous", foreground))
         self.next_button.setIcon(control_icon("next", foreground))
@@ -10251,7 +10284,7 @@ class MiniPlayer(PlayerBar):
         self.artist_label.setText(self.artist_label.fontMetrics().elidedText(full_artist, Qt.TextElideMode.ElideRight, max(60, self.artist_label.width())))
         self.artist_label.setToolTip(full_artist)
         playing = w.player.playbackState() == QMediaPlayer.PlaybackState.PlayingState
-        self.play_button.setIcon(control_icon("pause" if playing else "play", "#FFFFFF", 24))
+        self.play_button.setIcon(control_icon("pause" if playing else "play", "#FFFFFF" if self.theme == "light" else "#100D14", 24))
         status = ("Загрузка…" if w.requested_track is not None else "Продолжить прослушивание" if w._restored_playback else
                   "Сейчас играет" if playing else "На паузе" if track else "Мини-плеер")
         self.status.setText(status)
@@ -10830,8 +10863,8 @@ class MusicPlayer(QMainWindow):
         self.chameleon_enabled = self.settings.value("chameleon_enabled", "true") == "true"
         self.vinyl_enabled = self.settings.value("vinyl_enabled", "true") == "true"
         self.frameless_enabled = False
-        self.chameleon_accent = QColor("#1DB954")
-        self.chameleon_bright = QColor("#1ED760")
+        self.chameleon_accent = QColor("#FF3048")
+        self.chameleon_bright = QColor("#FF5065")
         self._top_drag_offset = None
 
         self._likes_search_query = ""
@@ -11319,7 +11352,7 @@ class MusicPlayer(QMainWindow):
         self.artist_shuffle_button = QPushButton("Перемешать")
         self.artist_shuffle_button.setObjectName("artistShuffleButton")
         self.artist_shuffle_button.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.artist_shuffle_button.setIcon(control_icon("shuffle", "#101010", 20))
+        self.artist_shuffle_button.setIcon(control_icon("shuffle", "#FFFFFF", 20))
         self.artist_shuffle_button.setIconSize(QSize(18, 18))
         self.artist_shuffle_button.setMinimumHeight(32)
         self.artist_shuffle_button.setToolTip("Перемешать треки этого исполнителя и начать воспроизведение")
@@ -11423,7 +11456,7 @@ class MusicPlayer(QMainWindow):
         self.likes_play_all_button = QPushButton("Слушать")
         self.likes_play_all_button.setObjectName("artistShuffleButton")
         self.likes_play_all_button.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.likes_play_all_button.setIcon(control_icon("play", "#101010", 18))
+        self.likes_play_all_button.setIcon(control_icon("play", "#FFFFFF", 18))
         self.likes_play_all_button.setIconSize(QSize(16, 16))
         self.likes_play_all_button.setMinimumHeight(32)
         self.likes_play_all_button.setToolTip("Запустить воспроизведение текущей вкладки лайков")
@@ -11432,7 +11465,7 @@ class MusicPlayer(QMainWindow):
         self.likes_shuffle_all_button = QPushButton("Перемешать")
         self.likes_shuffle_all_button.setObjectName("artistMixButton")
         self.likes_shuffle_all_button.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.likes_shuffle_all_button.setIcon(control_icon("shuffle", "#66E099", 18))
+        self.likes_shuffle_all_button.setIcon(control_icon("shuffle", "#FF5065", 18))
         self.likes_shuffle_all_button.setIconSize(QSize(16, 16))
         self.likes_shuffle_all_button.setMinimumHeight(32)
         self.likes_shuffle_all_button.setToolTip("Перемешать любимые треки и начать воспроизведение")
@@ -11579,7 +11612,7 @@ class MusicPlayer(QMainWindow):
         self.playlist_play_button = QPushButton("Слушать")
         self.playlist_play_button.setObjectName("artistShuffleButton")
         self.playlist_play_button.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.playlist_play_button.setIcon(control_icon("play", "#101010", 18))
+        self.playlist_play_button.setIcon(control_icon("play", "#FFFFFF", 18))
         self.playlist_play_button.setIconSize(QSize(16, 16))
         self.playlist_play_button.setMinimumHeight(32)
         self.playlist_play_button.clicked.connect(lambda checked=False: self.play_active_user_playlist(shuffle=False))
@@ -11913,7 +11946,7 @@ class MusicPlayer(QMainWindow):
 
         self.bottom_favorite_button = QPushButton()
         self.bottom_favorite_button.setObjectName("bottomFavorite")
-        self.bottom_favorite_button.setIcon(control_icon("heart-outline", "#B3B3B3", 22))
+        self.bottom_favorite_button.setIcon(control_icon("heart-outline", "#B2ACBA", 22))
         self.bottom_favorite_button.setIconSize(QSize(20, 20))
         self.bottom_favorite_button.setFixedSize(32, 32)
         self.bottom_favorite_button.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -11925,7 +11958,7 @@ class MusicPlayer(QMainWindow):
 
         self.bottom_dislike_button = QPushButton()
         self.bottom_dislike_button.setObjectName("bottomDislike")
-        self.bottom_dislike_button.setIcon(control_icon("thumb-down-outline", "#B3B3B3", 22))
+        self.bottom_dislike_button.setIcon(control_icon("thumb-down-outline", "#B2ACBA", 22))
         self.bottom_dislike_button.setIconSize(QSize(20, 20))
         self.bottom_dislike_button.setFixedSize(30, 30)
         self.bottom_dislike_button.setCheckable(True)
@@ -11936,7 +11969,7 @@ class MusicPlayer(QMainWindow):
         base.addWidget(track_info, 0, Qt.AlignmentFlag.AlignVCenter)
         base.addStretch(1)
 
-        def tool_button(name, tooltip, object_name="transportButton", icon_color="#CEC3CC"):
+        def tool_button(name, tooltip, object_name="transportButton", icon_color="#DCD7E3"):
             button = QPushButton()
             button.setObjectName(object_name)
             button.setIcon(control_icon(name, icon_color))
@@ -11962,7 +11995,7 @@ class MusicPlayer(QMainWindow):
         self.shuffle_button = tool_button("shuffle", "Перемешивание: выкл.")
         self.shuffle_button.setCheckable(True)
         self.previous_button = tool_button("previous", "Предыдущий трек")
-        self.play_button = tool_button("play", "Воспроизведение / пауза", "playButton", "#FFFFFF")
+        self.play_button = tool_button("play", "Воспроизведение / пауза", "playButton", "#FFFFFF" if self.theme == "light" else "#100D14")
         self.play_button.setFixedSize(42, 42)
         self.play_button.setIconSize(QSize(24, 24))
         self.next_button = tool_button("next", "Следующий трек")
@@ -12016,7 +12049,7 @@ class MusicPlayer(QMainWindow):
         self.bottom_queue_button = tool_button("queue", "Показать / скрыть очередь")
         volume_icon = QLabel()
         self.volume_icon = volume_icon
-        volume_icon.setPixmap(control_icon("volume", "#C7BDC7").pixmap(18, 18))
+        volume_icon.setPixmap(control_icon("volume", "#C8C2D0").pixmap(18, 18))
         self.volume_slider = ClickSlider(Qt.Orientation.Horizontal)
         self.volume_slider.setRange(0, 100)
         self.volume_slider.setValue(int(round(self.volume * 100)))
@@ -12074,491 +12107,494 @@ class MusicPlayer(QMainWindow):
     # ---------------------------------------------------------
 
     def apply_styles(self):
-        """Aurora Slate & Emerald palette: cohesive dark/light surfaces and glassmorphic wallpaper support."""
+        """ytm-rs Plum-Charcoal & Crimson palette: cohesive dark/light surfaces and glassmorphic wallpaper support."""
         dark_styles = r"""
-            QMainWindow, QWidget#root { background: #0B0D10; }
-            QWidget { color: #F2F5F9; font-size: 14px; }
+            QMainWindow, QWidget#root { background: #0C0A0E; }
+            QWidget { color: #F2F0F5; font-size: 14px; }
             QLabel { background: transparent; border: none; }
 
             QFrame#sidebar, QFrame#queuePanel {
-                background: #11141A;
-                border: 1px solid #1C222B;
+                background: #141118;
+                border: 1px solid #26212C;
                 border-radius: 15px;
             }
             QFrame#centerPanel {
-                background: #151921;
-                border: 1px solid #1F2631;
+                background: #18141D;
+                border: 1px solid #282230;
                 border-radius: 15px;
             }
             QFrame#playerBar {
-                background: #161B23;
-                border: 1px solid #252D3A;
+                background: #16131A;
+                border: 1px solid #2B2533;
                 border-radius: 15px;
             }
 
-            QLabel#bottomCover, QLabel#rowCover { background: #202631; border-radius: 8px; }
+            QLabel#bottomCover, QLabel#rowCover { background: #221D28; border-radius: 8px; }
             QLabel#bottomArtist, QLabel#mutedText, QLabel#trackArtist, QLabel#statusText,
-            QLabel#durationText, QLabel#sourceText, QLabel#artistMeta { color: #9DA8B8; font-size: 12px; }
-            QLabel#bottomTitle, QLabel#pageTitle, QLabel#trackTitle, QLabel#queueTitle { color: #F7F9FC; font-weight: 700; }
+            QLabel#durationText, QLabel#sourceText, QLabel#artistMeta { color: #B2ACBA; font-size: 12px; }
+            QLabel#bottomTitle, QLabel#pageTitle, QLabel#trackTitle, QLabel#queueTitle { color: #F8F6FB; font-weight: 700; }
 
             QLabel#pageTitle { font-size: 27px; font-weight: 800; letter-spacing: -0.5px; }
-            QLabel#sectionTitle { font-size: 18px; font-weight: 700; color: #F4F7FA; }
+            QLabel#sectionTitle { font-size: 18px; font-weight: 700; color: #F6F3FA; }
             QLabel#queueTitle { font-size: 17px; font-weight: 700; }
             QLabel#bottomTitle { font-size: 15px; font-weight: 700; }
             QLabel#trackTitle { font-size: 14px; font-weight: 600; }
-            QLabel#eyebrow { color: #8290A2; font-size: 10px; font-weight: 700; letter-spacing: 1.2px; }
-            QLabel#timeText { color: #9DA8B8; font-size: 11px; }
-            QLabel#trackIndex, QLabel#tableHeaderText { color: #8C98AA; font-size: 9.5pt; }
+            QLabel#eyebrow { color: #8D8699; font-size: 10px; font-weight: 700; letter-spacing: 1.2px; }
+            QLabel#timeText { color: #B2ACBA; font-size: 11px; }
+            QLabel#trackIndex, QLabel#tableHeaderText { color: #8E8899; font-size: 9.5pt; }
             QLabel#recentEmpty {
-                color: #9DA8B8; font-size: 13px; padding: 18px;
-                background: #1A2029; border: 1px solid #252E3B; border-radius: 13px;
+                color: #B2ACBA; font-size: 13px; padding: 18px;
+                background: #1C1820; border: 1px solid #2C2634; border-radius: 13px;
             }
-            QLabel#connectionBadge { color: #9DA8B8; font-size: 11px; padding: 6px; }
-            QLabel#connectionBadge[connected="true"] { color: #66E099; }
+            QLabel#connectionBadge { color: #B2ACBA; font-size: 11px; padding: 6px; }
+            QLabel#connectionBadge[connected="true"] { color: #FF6B7D; }
 
             QFrame#likesHeroHeader {
-                background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 rgba(27, 68, 52, 168), stop:0.55 rgba(23, 33, 45, 178), stop:1 rgba(18, 23, 31, 186));
-                border: 1px solid rgba(92, 224, 146, 48);
+                background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 rgba(88, 22, 42, 178), stop:0.55 rgba(38, 20, 34, 186), stop:1 rgba(22, 18, 26, 194));
+                border: 1px solid rgba(255, 77, 99, 64);
                 border-radius: 16px;
             }
             QLabel#trackSourceBadge {
-                background: rgba(255, 255, 255, 15); color: #9DA8B8;
+                background: rgba(255, 255, 255, 14); color: #B2ACBA;
                 border: 1px solid rgba(255, 255, 255, 18);
                 border-radius: 6px; padding: 1px 5px; font-size: 9px; font-weight: 800; letter-spacing: 0.4px;
             }
             QLabel#trackSourceBadge[sourceKind="YT"] {
-                background: rgba(255, 62, 85, 28); color: #FF8A98; border-color: rgba(255, 92, 112, 54);
+                background: rgba(255, 48, 72, 34); color: #FF8090; border-color: rgba(255, 77, 99, 68);
             }
             QLabel#trackSourceBadge[sourceKind="SC"] {
                 background: rgba(255, 115, 36, 30); color: #FFA26B; border-color: rgba(255, 136, 68, 58);
             }
             QLabel#trackSourceBadge[sourceKind="OK"] {
-                background: rgba(29, 185, 84, 34); color: #66E099; border-color: rgba(92, 224, 146, 68);
+                background: rgba(255, 48, 72, 32); color: #FF7888; border-color: rgba(255, 77, 99, 68);
             }
             QLabel#queueSourceBadge {
-                background: rgba(29, 185, 84, 28); color: #66E099;
-                border: 1px solid rgba(92, 224, 146, 52);
+                background: rgba(255, 48, 72, 32); color: #FF7888;
+                border: 1px solid rgba(255, 77, 99, 58);
                 border-radius: 9px; padding: 2px 8px; font-size: 10px; font-weight: 700;
             }
 
             QFrame#artistHeader {
-                background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 #1E2938, stop:1 #161B23);
-                border: 1px solid #283241;
+                background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 #2B1C28, stop:1 #16131A);
+                border: 1px solid #352938;
                 border-radius: 16px;
             }
-            QLabel#artistAvatar { background: #222936; border-radius: 62px; }
-            QLabel#artistVerified { color: #5CE092; font-size: 9pt; font-weight: 800; letter-spacing: 1px; }
+            QLabel#artistAvatar { background: #26202D; border-radius: 62px; }
+            QLabel#artistVerified { color: #FF6B7D; font-size: 9pt; font-weight: 800; letter-spacing: 1px; }
             QPushButton#artistNameLink {
                 color: #FFFFFF; background: transparent; border: none;
                 text-align: left; padding: 0; margin: 0; font-size: 27pt; font-weight: 800;
             }
-            QPushButton#artistNameLink:hover { color: #66E099; background: transparent; }
-            QLabel#artistPopular { color: #F4F7FA; font-size: 11pt; font-weight: 700; }
+            QPushButton#artistNameLink:hover { color: #FF6B7D; background: transparent; }
+            QLabel#artistPopular { color: #F6F3FA; font-size: 11pt; font-weight: 700; }
 
             QPushButton#artistShuffleButton {
-                background: #1DB954; color: #0C1810; border: none;
+                background: #FF3048; color: #FFFFFF; border: none;
                 border-radius: 17px; padding: 6px 16px; font-weight: 800; min-height: 30px;
             }
-            QPushButton#artistShuffleButton:hover { background: #34DC70; }
+            QPushButton#artistShuffleButton:hover { background: #FF4D63; }
             QPushButton#artistMixButton {
-                background: #1E2531; color: #F2F5F9; border: 1px solid #323D4E;
+                background: #231E29; color: #F2F0F5; border: 1px solid #383042;
                 border-radius: 17px; padding: 6px 16px; font-weight: 700; min-height: 30px;
             }
-            QPushButton#artistMixButton:hover { background: #263040; border-color: #5CE092; color: #66E099; }
+            QPushButton#artistMixButton:hover { background: #2D2535; border-color: #FF4D63; color: #FF6B7D; }
 
-            QFrame#tableHeader { background: transparent; border-bottom: 1px solid #232B37; }
-            QFrame#likesAccountCard { background: #1B212B; border: 1px solid #27303E; border-radius: 12px; }
+            QFrame#tableHeader { background: transparent; border-bottom: 1px solid #2A2432; }
+            QFrame#likesAccountCard { background: #1C1820; border: 1px solid #2D2735; border-radius: 12px; }
             QLabel#likesAccountIcon {
-                color: #5CE092; background: #182E23; border: 1px solid #2A523D;
+                color: #FF6B7D; background: #2D1822; border: 1px solid #592638;
                 border-radius: 12px; font-size: 24px; font-weight: 800;
             }
 
             QScrollArea#startCardsScroll,
             QScrollArea#startCardsScroll QWidget#qt_scrollarea_viewport,
-            QWidget#startCardsWidget { background: #151921; border: none; }
+            QWidget#startCardsWidget { background: #18141D; border: none; }
             QScrollBar:vertical { background: transparent; width: 5px; margin: 4px 1px; border: none; }
-            QScrollBar::handle:vertical { background: rgba(157, 168, 184, 68); min-height: 28px; border-radius: 2.5px; }
-            QScrollBar::handle:vertical:hover { background: #5CE092; }
+            QScrollBar::handle:vertical { background: rgba(178, 172, 186, 68); min-height: 28px; border-radius: 2.5px; }
+            QScrollBar::handle:vertical:hover { background: #FF4D63; }
             QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical,
             QScrollBar::add-page:vertical, QScrollBar::sub-page:vertical { background: transparent; height: 0px; }
 
             QLabel#startSectionTitle { color: #FFFFFF; font-size: 17pt; font-weight: 800; padding: 2px 0; }
             QPushButton#addPlaylistCard {
-                background: #181E27; color: #9DA8B8; border: 1px dashed #3A4454;
+                background: #1C1820; color: #B2ACBA; border: 1px dashed #3F374B;
                 border-radius: 14px; font-size: 13pt; font-weight: 700; padding: 18px;
             }
             QPushButton#addPlaylistCard:hover {
-                background: #1F2733; color: #FFFFFF; border: 1px dashed #5CE092;
+                background: #251F2C; color: #FFFFFF; border: 1px dashed #FF4D63;
             }
 
-            QPushButton { background: transparent; color: #F2F5F9; border: none; border-radius: 9px; padding: 7px 10px; }
-            QPushButton:hover { background: #202733; }
-            QPushButton#navButton { color: #9DA8B8; text-align: left; padding: 0; border: none; background: transparent; }
-            QPushButton#sidebarSettings { color: #A2AEBF; text-align: left; padding: 12px 10px; border-radius: 10px; font-weight: 600; }
-            QPushButton#sidebarSettings:hover { background: #1B222C; color: #FFFFFF; }
+            QPushButton { background: transparent; color: #F2F0F5; border: none; border-radius: 9px; padding: 7px 10px; }
+            QPushButton:hover { background: #26212C; }
+            QPushButton#navButton { color: #B2ACBA; text-align: left; padding: 0; border: none; background: transparent; }
+            QPushButton#sidebarSettings { color: #B2ACBA; text-align: left; padding: 12px 10px; border-radius: 10px; font-weight: 600; }
+            QPushButton#sidebarSettings:hover { background: #211C28; color: #FFFFFF; }
             QPushButton#sidebarUpdate {
-                color: #9DA8B8; background: rgba(255, 255, 255, 6); border: 1px solid #232C39;
+                color: #B2ACBA; background: rgba(255, 255, 255, 6); border: 1px solid #2A2433;
                 text-align: left; padding: 10px 12px; border-radius: 10px; font-weight: 600; font-size: 12.5px;
             }
-            QPushButton#sidebarUpdate:hover { background: #1D2834; color: #FFFFFF; border-color: #5CE092; }
+            QPushButton#sidebarUpdate:hover { background: #261E28; color: #FFFFFF; border-color: #FF4D63; }
             QPushButton#sidebarUpdate[has_update="true"] {
-                background: rgba(29, 185, 84, 34); color: #66E099; border: 1px solid #1DB954; font-weight: 800;
+                background: rgba(255, 48, 72, 34); color: #FF7888; border: 1px solid #FF3048; font-weight: 800;
             }
             QPushButton#sidebarUpdate[has_update="true"]:hover {
-                background: #1DB954; color: #09140D;
+                background: #FF3048; color: #FFFFFF;
             }
             QPushButton#topUpdateButton {
-                background: #1DB954; color: #09140D; border: none;
+                background: #FF3048; color: #FFFFFF; border: none;
                 border-radius: 19px; padding: 6px 14px; font-weight: 800; font-size: 12.5px;
             }
-            QPushButton#topUpdateButton:hover { background: #1ED760; }
+            QPushButton#topUpdateButton:hover { background: #FF4D63; }
             QFrame#updateWarningBanner {
-                background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 rgba(29, 185, 84, 42), stop:1 rgba(25, 34, 46, 210));
-                border: 1px solid #1DB954; border-radius: 14px;
+                background: qlineargradient(x1:0, y1:0, x2:1, y2:0, stop:0 rgba(255, 48, 72, 46), stop:1 rgba(28, 24, 32, 220));
+                border: 1px solid #FF3048; border-radius: 14px;
             }
-            QLabel#updateBannerTitle { color: #F4F9F5; font-size: 13px; font-weight: 700; }
+            QLabel#updateBannerTitle { color: #FAF6FA; font-size: 13px; font-weight: 700; }
             QPushButton#updateBannerAction {
-                background: #1DB954; color: #09140D; border: none;
+                background: #FF3048; color: #FFFFFF; border: none;
                 border-radius: 15px; padding: 7px 16px; font-weight: 800; font-size: 12.5px;
             }
-            QPushButton#updateBannerAction:hover { background: #2FE06D; }
+            QPushButton#updateBannerAction:hover { background: #FF4D63; }
             QPushButton#updateBannerClose {
-                background: transparent; color: #9DA8B8; border-radius: 14px; font-size: 16px; font-weight: 700; padding: 0;
+                background: transparent; color: #B2ACBA; border-radius: 14px; font-size: 16px; font-weight: 700; padding: 0;
             }
             QPushButton#updateBannerClose:hover { background: rgba(255, 255, 255, 22); color: #FFFFFF; }
             QPushButton#iconButton, QPushButton#transportButton {
-                background: transparent; color: #C6D0DE; border-radius: 9px; padding: 4px; font-size: 24px;
+                background: transparent; color: #DCD7E3; border-radius: 9px; padding: 4px; font-size: 24px;
             }
-            QPushButton#iconButton:hover, QPushButton#transportButton:hover { background: #212936; color: #5CE092; }
-            QPushButton#transportButton:checked { color: #5CE092; background: #1B2E26; }
+            QPushButton#iconButton:hover, QPushButton#transportButton:hover { background: #26212C; color: #FF6B7D; }
+            QPushButton#transportButton:checked { color: #FF6B7D; background: #331B24; }
             QPushButton#transportButton::menu-indicator, QPushButton#themeButton::menu-indicator { image: none; width: 0; }
 
             QPushButton#bottomFavorite, QPushButton#bottomDislike { background: transparent; border: none; border-radius: 17px; padding: 0; }
             QPushButton#bottomFavorite:hover, QPushButton#bottomDislike:hover { background: rgba(255, 255, 255, 18); }
             QPushButton#bottomFavorite:checked { background: transparent; }
-            QPushButton#bottomFavorite:checked:hover { background: rgba(29, 185, 84, 28); }
-            QPushButton#bottomDislike:checked { background: #361F22; }
+            QPushButton#bottomFavorite:checked:hover { background: rgba(255, 48, 72, 28); }
+            QPushButton#bottomDislike:checked { background: #3D1C26; }
 
-            QPushButton#playButton { background: #1DB954; color: #FFFFFF; border: none; border-radius: 21px; padding: 0; }
-            QPushButton#playButton:hover { background: #1ED760; }
-            QPushButton#playButton:pressed { background: #169C46; }
+            QPushButton#playButton { background: #FFFFFF; color: #100D14; border: none; border-radius: 21px; padding: 0; }
+            QPushButton#playButton:hover { background: #EAE6F0; }
+            QPushButton#playButton:pressed { background: #D6D0DF; }
 
             QPushButton#rowPlay, QPushButton#rowFavorite, QPushButton#rowRemove {
-                background: transparent; color: #A2AEBF; border: none; border-radius: 16px;
+                background: transparent; color: #B2ACBA; border: none; border-radius: 16px;
                 font-size: 13px; padding: 2px; font-weight: 700;
             }
-            QPushButton#rowPlay[revealed="true"] { background: rgba(255, 255, 255, 16); color: #F2F5F9; }
-            QPushButton#rowPlay:hover { background: #1DB954; color: #0D1912; }
-            QPushButton#rowFavorite { font-size: 21px; color: #A2AEBF; background: transparent; border-radius: 16px; }
-            QPushButton#rowFavorite:checked { color: #5CE092; background: transparent; }
-            QPushButton#rowFavorite:hover { background: rgba(255, 255, 255, 18); color: #66E099; }
+            QPushButton#rowPlay[revealed="true"] { background: rgba(255, 255, 255, 16); color: #F2F0F5; }
+            QPushButton#rowPlay:hover { background: #FF3048; color: #FFFFFF; }
+            QPushButton#rowFavorite { font-size: 21px; color: #B2ACBA; background: transparent; border-radius: 16px; }
+            QPushButton#rowFavorite:checked { color: #FF3048; background: transparent; }
+            QPushButton#rowFavorite:hover { background: rgba(255, 255, 255, 18); color: #FF6B7D; }
             QPushButton#rowRemove { background: transparent; color: transparent; border-radius: 14px; }
-            QPushButton#rowRemove[revealed="true"], QPushButton#rowRemove:focus { background: rgba(255, 255, 255, 14); color: #F2F5F9; border-radius: 14px; }
+            QPushButton#rowRemove[revealed="true"], QPushButton#rowRemove:focus { background: rgba(255, 255, 255, 14); color: #F2F0F5; border-radius: 14px; }
             QPushButton#rowRemove:hover { background: rgba(255, 255, 255, 26); color: #FFFFFF; border-radius: 14px; }
 
             QPushButton#trackArtistLink {
-                color: #9DA8B8; background: transparent; border: none;
+                color: #B2ACBA; background: transparent; border: none;
                 text-align: left; padding: 0; margin: 0; font-size: 9pt; font-weight: 500;
             }
             QPushButton#trackArtistLink:hover { color: #FFFFFF; text-decoration: underline; }
 
             QPushButton#themeButton {
-                background: #1C222C; color: #C6D0DE; border: 1px solid #2D3644;
+                background: #1C1820; color: #DCD7E3; border: 1px solid #322B3B;
                 border-radius: 19px; font-size: 16px; padding: 3px;
             }
-            QPushButton#themeButton:hover { background: #262E3B; border-color: #5CE092; color: #FFFFFF; }
+            QPushButton#themeButton:hover { background: #26212C; border-color: #FF4D63; color: #FFFFFF; }
             QPushButton#accentButton {
-                background: #1DB954; color: #0C1810; border: none;
+                background: #FF3048; color: #FFFFFF; border: none;
                 border-radius: 10px; padding: 10px 18px; font-weight: 800;
             }
-            QPushButton#accentButton:hover { background: #2FE06D; }
-            QPushButton#textButton { color: #5CE092; background: transparent; font-size: 9.5pt; font-weight: 600; padding: 5px 8px; }
-            QPushButton#textButton:hover { color: #7AE8A8; background: #1E2631; }
+            QPushButton#accentButton:hover { background: #FF4D63; }
+            QPushButton#textButton { color: #FF6B7D; background: transparent; font-size: 9.5pt; font-weight: 600; padding: 5px 8px; }
+            QPushButton#textButton:hover { color: #FF8F9D; background: #261E29; }
             QPushButton#filterButton {
-                color: #F2F5F9; background: #1E242E; border: 1px solid #303948;
+                color: #F2F0F5; background: #1C1820; border: 1px solid #322B3B;
                 border-radius: 10px; padding: 8px 12px; text-align: left;
             }
-            QPushButton#filterButton:hover { border: 1px solid #5CE092; background: #252D3A; }
-            QPushButton:disabled { background: #1B2029; color: #5D6777; }
+            QPushButton#filterButton:hover { border: 1px solid #FF4D63; background: #26212C; }
+            QPushButton:disabled { background: #1B1720; color: #676073; }
 
             QLineEdit {
-                background: #1C222C; color: #FFFFFF; border: 1px solid #303948;
-                border-radius: 11px; padding: 10px 14px; selection-background-color: #1DB954;
+                background: #1C1820; color: #FFFFFF; border: 1px solid #322B3B;
+                border-radius: 11px; padding: 10px 14px; selection-background-color: #FF3048;
             }
-            QLineEdit:hover, QLineEdit:focus { border: 1px solid #5CE092; background: #212834; }
+            QLineEdit:hover, QLineEdit:focus { border: 1px solid #FF4D63; background: #241F29; }
 
-            QListWidget { background: #151921; color: #F2F5F9; border: none; border-radius: 10px; outline: 0; padding: 2px; }
+            QListWidget { background: #18141D; color: #F2F0F5; border: none; border-radius: 10px; outline: 0; padding: 2px; }
             QListWidget#queueList { background: transparent; padding: 0; }
             QListWidget::item { background: transparent; border: 1px solid transparent; border-radius: 10px; padding: 0; }
             QListWidget::item:hover, QWidget#trackRow:hover { background: rgba(255, 255, 255, 14); }
-            QListWidget::item:selected { background: rgba(29, 185, 84, 24); border: 1px solid rgba(92, 224, 146, 50); }
+            QListWidget::item:selected { background: rgba(255, 48, 72, 26); border: 1px solid rgba(255, 77, 99, 54); }
 
             QWidget#trackRow { background: transparent; border: 1px solid transparent; border-radius: 9px; }
-            QWidget#trackRow[playing="true"] { background: rgba(29, 185, 84, 26); border: 1px solid rgba(92, 224, 146, 52); border-radius: 9px; }
-            QWidget#trackRow[playing="true"]:hover { background: rgba(29, 185, 84, 38); border: 1px solid rgba(92, 224, 146, 78); }
-            QLabel#trackTitle[playing="true"] { color: #66E099; font-weight: 800; }
-            QLabel#trackIndex[playing="true"] { color: #66E099; font-weight: 900; }
+            QWidget#trackRow[playing="true"] { background: rgba(255, 48, 72, 28); border: 1px solid rgba(255, 77, 99, 58); border-radius: 9px; }
+            QWidget#trackRow[playing="true"]:hover { background: rgba(255, 48, 72, 40); border: 1px solid rgba(255, 77, 99, 84); }
+            QLabel#trackTitle[playing="true"] { color: #FF6B7D; font-weight: 800; }
+            QLabel#trackIndex[playing="true"] { color: #FF6B7D; font-weight: 900; }
             QLabel#queuePlayingBadge { background: transparent; color: transparent; border: none; }
 
-            QSlider::groove:horizontal { background: #36404F; height: 4px; border-radius: 2px; }
-            QSlider::sub-page:horizontal { background: #1DB954; border-radius: 2px; }
-            QSlider::handle:horizontal { background: #F5F8FC; width: 12px; margin: -4px 0; border-radius: 6px; }
-            QSlider::handle:horizontal:hover { background: #1ED760; }
-            QSlider:disabled::handle:horizontal { background: #3E4858; }
-            QSlider#seekSlider::groove:horizontal { background: #36404F; height: 4px; border-radius: 2px; }
-            QSlider#seekSlider::sub-page:horizontal { background: #1DB954; height: 4px; border-radius: 2px; }
+            QSlider::groove:horizontal { background: #383242; height: 4px; border-radius: 2px; }
+            QSlider::sub-page:horizontal { background: #FF3048; border-radius: 2px; }
+            QSlider::handle:horizontal { background: #FFFFFF; width: 12px; margin: -4px 0; border-radius: 6px; }
+            QSlider::handle:horizontal:hover { background: #FF4D63; }
+            QSlider:disabled::handle:horizontal { background: #4A4354; }
+            QSlider#seekSlider::groove:horizontal { background: #383242; height: 4px; border-radius: 2px; }
+            QSlider#seekSlider::sub-page:horizontal { background: #FF3048; height: 4px; border-radius: 2px; }
             QSlider#seekSlider::handle:horizontal { background: #FFFFFF; width: 10px; margin: -3px 0; border-radius: 5px; }
 
             QMenu#darkMenu, QMenu {
-                background: #1A2029; color: #F4F7FA; border: 1px solid #2E3846;
+                background: #26222A; color: #F5F3F8; border: 1px solid #352F3D;
                 padding: 7px; border-radius: 10px;
             }
             QMenu#darkMenu::item, QMenu::item {
-                background: transparent; color: #F4F7FA; padding: 10px 22px 10px 14px;
+                background: transparent; color: #F5F3F8; padding: 10px 22px 10px 14px;
                 border: none; margin: 1px; border-radius: 7px;
             }
-            QMenu#darkMenu::item:selected, QMenu::item:selected { background: #23372C; color: #66E099; }
-            QMenu#darkMenu::separator, QMenu::separator { height: 1px; background: #2B3442; margin: 5px 10px; }
+            QMenu#darkMenu::item:selected, QMenu::item:selected { background: #3D1C26; color: #FF6B7D; }
+            QMenu#darkMenu::separator, QMenu::separator { height: 1px; background: #352F3D; margin: 5px 10px; }
 
             QTabWidget::pane { border: none; background: transparent; }
             QTabBar::tab {
-                background: transparent; color: #9DA8B8; padding: 12px 14px;
+                background: transparent; color: #B2ACBA; padding: 12px 14px;
                 margin-right: 12px; border-radius: 0; border-bottom: 2px solid transparent; font-weight: 600;
             }
-            QTabBar::tab:selected { background: transparent; color: #F7F9FC; border-bottom: 2px solid #1DB954; font-weight: 700; }
-            QTabBar::tab:hover:!selected { background: #1D2430; color: #FFFFFF; border-radius: 8px; }
+            QTabBar::tab:selected { background: transparent; color: #F8F6FB; border-bottom: 2px solid #FF3048; font-weight: 700; }
+            QTabBar::tab:hover:!selected { background: #26212C; color: #FFFFFF; border-radius: 8px; }
 
             QCheckBox { spacing: 9px; }
             QCheckBox::indicator { width: 17px; height: 17px; }
-            QCheckBox::indicator:checked { background: #1DB954; border: 1px solid #1DB954; border-radius: 4px; }
-            QCheckBox::indicator:unchecked { background: #1C232E; border: 1px solid #455163; border-radius: 4px; }
+            QCheckBox::indicator:checked { background: #FF3048; border: 1px solid #FF3048; border-radius: 4px; }
+            QCheckBox::indicator:unchecked { background: #1C1820; border: 1px solid #4A4256; border-radius: 4px; }
 
-            QFrame#radioCard { background: #151A22; border: 1px solid #2E3846; border-radius: 24px; }
-            QLabel#radioBrand { color: #5CE092; font-size: 10pt; font-weight: 800; letter-spacing: 2px; }
+            QFrame#radioCard { background: #18141D; border: 1px solid #322B3B; border-radius: 24px; }
+            QLabel#radioBrand { color: #FF6B7D; font-size: 10pt; font-weight: 800; letter-spacing: 2px; }
             QLabel#radioTrackTitle { color: #FFFFFF; font-size: 15pt; font-weight: 800; }
-            QLabel#radioStatus { color: #9DA8B8; font-size: 10pt; }
+            QLabel#radioStatus { color: #B2ACBA; font-size: 10pt; }
 
             QPushButton#bottomArtistLink, QPushButton#expandedArtist {
                 background: transparent; border: none; padding: 0;
-                color: #A2AEBF; font-size: 12px; text-align: left;
+                color: #B2ACBA; font-size: 12px; text-align: left;
             }
             QPushButton#bottomArtistLink:hover:enabled, QPushButton#expandedArtist:hover:enabled {
                 color: #FFFFFF; text-decoration: underline;
             }
             QPushButton#expandedArtist { font-size: 14px; text-align: center; padding: 3px 8px; border-radius: 8px; }
             QPushButton#expandedArtist:hover:enabled { background: rgba(255, 255, 255, 14); }
-            QLabel#expandedTitle { color: #F7F9FC; font-size: 18px; font-weight: 800; }
+            QLabel#expandedTitle { color: #F8F6FB; font-size: 18px; font-weight: 800; }
             QWidget#coverPage, QLabel#expandedCover { background: transparent; border: none; }
-            QFrame#sidebarDivider { background: #222A35; }
+            QFrame#sidebarDivider { background: #2A2432; }
             QLabel#sidebarSectionTitle {
-                color: #8E9BAE; font-size: 10px; font-weight: 800; letter-spacing: 1px; background: transparent;
+                color: #9A92A6; font-size: 10px; font-weight: 800; letter-spacing: 1px; background: transparent;
             }
             QPushButton#sidebarAddButton {
-                background: transparent; color: #9DA8B8; border-radius: 12px; padding: 0; font-size: 15px; font-weight: 700;
+                background: transparent; color: #B2ACBA; border-radius: 12px; padding: 0; font-size: 15px; font-weight: 700;
             }
-            QPushButton#sidebarAddButton:hover { background: #212936; color: #FFFFFF; }
+            QPushButton#sidebarAddButton:hover { background: #26212C; color: #FFFFFF; }
             QScrollArea#sidebarLibraryScroll,
             QScrollArea#sidebarLibraryScroll QWidget#qt_scrollarea_viewport,
             QWidget#sidebarLibraryWidget { background: transparent; border: none; }
             QLabel#sidebarMediaCover { background: transparent; border: none; }
-            QFrame#searchBox { background: #1B212B; border: 1px solid #2A3342; border-radius: 24px; }
-            QFrame#searchBox[focused="true"] { border-color: #1DB954; background: #202834; }
+            QFrame#searchBox { background: #1C1820; border: 1px solid #302A39; border-radius: 24px; }
+            QFrame#searchBox[focused="true"] { border-color: #FF3048; background: #241F29; }
             QLineEdit#catalogSearch, QLineEdit#catalogSearch:hover, QLineEdit#catalogSearch:focus {
-                background: transparent; border: none; padding: 0; color: #F2F6FA; font-size: 14px;
+                background: transparent; border: none; padding: 0; color: #F8F6FB; font-size: 14px;
             }
             QLabel#searchShortcut {
-                background: #252E3B; color: #A2AEBF; border: 1px solid #354152;
+                background: #28222F; color: #B2ACBA; border: 1px solid #383042;
                 border-radius: 8px; padding: 4px 7px; font-size: 11px;
             }
-            QPushButton#searchSubmit { background: #1DB954; color: #09140D; border-radius: 19px; font-weight: 800; }
-            QPushButton#searchSubmit:hover { background: #1ED760; }
-            QPushButton#searchSubmit:pressed { background: #43BE76; }
-            QPushButton#searchSubmit:disabled { background: #26362E; color: #7E9489; }
-            QDialog, QMessageBox { background-color: #151921; color: #F2F5F9; }
-            QMessageBox QLabel, QDialog QLabel { background: transparent; color: #F2F5F9; }
+            QPushButton#searchSubmit { background: #FF3048; color: #FFFFFF; border-radius: 19px; font-weight: 800; }
+            QPushButton#searchSubmit:hover { background: #FF4D63; }
+            QPushButton#searchSubmit:pressed { background: #D91E3B; }
+            QPushButton#searchSubmit:disabled { background: #2D232A; color: #7C707D; }
+            QDialog, QMessageBox { background-color: #18141D; color: #F2F0F5; }
+            QMessageBox QLabel, QDialog QLabel { background: transparent; color: #F2F0F5; }
             QMessageBox QLabel { min-width: 300px; }
             QMessageBox QPushButton {
-                background: #212834; color: #F2F5F9; border: 1px solid #303948;
+                background: #241F29; color: #F2F0F5; border: 1px solid #352F3D;
                 border-radius: 9px; padding: 8px 18px; min-width: 82px; font-weight: 600;
             }
             QMessageBox QPushButton:hover {
-                background: #2A3444; border-color: #5CE092; color: #FFFFFF;
+                background: #2E2735; border-color: #FF4D63; color: #FFFFFF;
             }
         """
         light_styles = r"""
-            QMainWindow, QWidget#root { background: #E9EDF2; }
-            QWidget { color: #18202A; }
-            QDialog, QMessageBox { background-color: #F3F6FA; color: #18202A; }
-            QMessageBox QLabel { background: transparent; color: #18202A; min-width: 280px; }
+            QMainWindow, QWidget#root { background: #F6F4F8; }
+            QWidget { color: #16141A; }
+            QDialog, QMessageBox { background-color: #F6F4F8; color: #16141A; }
+            QMessageBox QLabel { background: transparent; color: #16141A; min-width: 280px; }
             QMessageBox QPushButton {
-                background: #E8EEF5; color: #18202A; border: 1px solid #CFD8E3;
+                background: #ECE8F1; color: #16141A; border: 1px solid #D6D0DE;
                 border-radius: 9px; padding: 7px 18px; min-width: 72px;
             }
-            QMessageBox QPushButton:hover { background: #E0F2E7; border-color: #21834C; }
+            QMessageBox QPushButton:hover { background: #FDECEF; border-color: #D91E3B; }
 
             QFrame#sidebar, QFrame#queuePanel, QFrame#centerPanel {
-                background: #FFFFFF; border: 1px solid #DCE3EC;
+                background: #FFFFFF; border: 1px solid #E3DFEA;
             }
-            QFrame#playerBar { background: #FAFCFE; border: 1px solid #D6DEE8; }
-            QLabel#bottomCover, QLabel#rowCover { background: #E9EEF4; border-radius: 8px; }
+            QFrame#playerBar { background: #FCFBFD; border: 1px solid #DED9E6; }
+            QLabel#bottomCover, QLabel#rowCover { background: #EEEAF4; border-radius: 8px; }
 
             QFrame#artistHeader {
-                background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 #EBF3F9, stop:1 #FFFFFF);
-                border: 1px solid #D8E1EC;
+                background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 #FCEEF1, stop:1 #FFFFFF);
+                border: 1px solid #EADBE0;
             }
-            QLabel#artistAvatar { background: #E9EEF4; }
+            QLabel#artistAvatar { background: #EEEAF4; }
             QPushButton#artistShuffleButton {
-                background: #1DB954; color: #FFFFFF; border: none;
+                background: #D91E3B; color: #FFFFFF; border: none;
                 border-radius: 17px; padding: 6px 16px; font-weight: 800; min-height: 30px;
             }
-            QPushButton#artistShuffleButton:hover { background: #16883D; }
+            QPushButton#artistShuffleButton:hover { background: #B91630; }
             QPushButton#artistMixButton {
-                background: #EEF2F7; color: #18202A; border: 1px solid #D4DCE7;
+                background: #F4F1F7; color: #16141A; border: 1px solid #DBD5E4;
                 border-radius: 17px; padding: 6px 16px; font-weight: 700; min-height: 30px;
             }
-            QPushButton#artistMixButton:hover { background: #E1F3E8; border-color: #21834C; color: #167A40; }
+            QPushButton#artistMixButton:hover { background: #FDECEF; border-color: #D91E3B; color: #B91630; }
 
-            QFrame#tableHeader { border-bottom: 1px solid #E2E8F0; }
-            QFrame#likesAccountCard { background: #F4F7FA; border: 1px solid #DCE3EC; }
-            QLabel#likesAccountIcon { color: #167A40; background: #E1F3E8; border: 1px solid #B5DFC5; }
+            QFrame#tableHeader { border-bottom: 1px solid #E5E0EC; }
+            QFrame#likesAccountCard { background: #F6F4F8; border: 1px solid #DFDAE7; }
+            QLabel#likesAccountIcon { color: #B91630; background: #FDECEF; border: 1px solid #F4C3CC; }
             QPushButton#startCard { color: #FFFFFF; }
             QScrollArea#startCardsScroll,
             QScrollArea#startCardsScroll QWidget#qt_scrollarea_viewport,
             QWidget#startCardsWidget, QListWidget { background: #FFFFFF; border: none; }
             QScrollBar:vertical { background: transparent; width: 5px; margin: 4px 1px; border: none; }
-            QScrollBar::handle:vertical { background: rgba(100, 114, 133, 78); min-height: 28px; border-radius: 2.5px; }
-            QScrollBar::handle:vertical:hover { background: #21834C; }
+            QScrollBar::handle:vertical { background: rgba(124, 118, 132, 78); min-height: 28px; border-radius: 2.5px; }
+            QScrollBar::handle:vertical:hover { background: #D91E3B; }
 
             QLabel#startSectionTitle, QLabel#sectionTitle, QLabel#pageTitle,
-            QLabel#trackTitle, QLabel#bottomTitle, QLabel#queueTitle { color: #141C26; }
-            QPushButton#artistNameLink { color: #141C26; }
-            QPushButton#artistNameLink:hover { color: #167A40; background: transparent; }
+            QLabel#trackTitle, QLabel#bottomTitle, QLabel#queueTitle { color: #16141A; }
+            QPushButton#artistNameLink { color: #16141A; }
+            QPushButton#artistNameLink:hover { color: #B91630; background: transparent; }
             QLabel#mutedText, QLabel#bottomArtist, QLabel#trackArtist, QLabel#statusText,
-            QLabel#durationText, QLabel#sourceText, QLabel#artistMeta, QLabel#timeText { color: #5C697C; }
-            QLabel#artistVerified, QLabel#artistPopular { color: #167A40; }
-            QLabel#trackIndex, QLabel#tableHeaderText { color: #647285; }
-            QLabel#connectionBadge { color: #5C697C; }
-            QLabel#connectionBadge[connected="true"] { color: #187941; }
-            QLabel#recentEmpty { background: #F2F5F9; border-color: #DCE3EC; color: #5C697C; }
+            QLabel#durationText, QLabel#sourceText, QLabel#artistMeta, QLabel#timeText { color: #56525E; }
+            QLabel#artistVerified, QLabel#artistPopular { color: #B91630; }
+            QLabel#trackIndex, QLabel#tableHeaderText { color: #7C7684; }
+            QLabel#connectionBadge { color: #56525E; }
+            QLabel#connectionBadge[connected="true"] { color: #B91630; }
+            QLabel#recentEmpty { background: #F5F2F9; border-color: #E2DCEB; color: #56525E; }
 
             QPushButton#addPlaylistCard {
-                background: #F6F8FB; color: #546275; border: 1px dashed #BDC9D7;
+                background: #F8F6FA; color: #56525E; border: 1px dashed #CAC3D5;
             }
             QPushButton#addPlaylistCard:hover {
-                background: #E4F4EA; color: #167A40; border: 1px dashed #21834C;
+                background: #FDECEF; color: #B91630; border: 1px dashed #D91E3B;
             }
 
-            QWidget#trackRow[playing="true"] { background: #E3F3E9; border: 1px solid #9FD4B3; border-radius: 10px; }
-            QWidget#trackRow[playing="true"]:hover { background: #D8EFE1; border: 1px solid #7BC497; }
-            QLabel#trackTitle[playing="true"] { color: #167A40; font-weight: 800; }
-            QLabel#trackIndex[playing="true"] { color: #167A40; font-weight: 900; }
+            QWidget#trackRow[playing="true"] { background: #FDECEF; border: 1px solid #F2BCC6; border-radius: 10px; }
+            QWidget#trackRow[playing="true"]:hover { background: #FADEE4; border: 1px solid #EA9BA9; }
+            QLabel#trackTitle[playing="true"] { color: #B91630; font-weight: 800; }
+            QLabel#trackIndex[playing="true"] { color: #B91630; font-weight: 900; }
 
-            QPushButton#navButton { color: #546275; }
-            QPushButton#sidebarSettings { color: #546275; }
-            QPushButton#sidebarSettings:hover { background: #EBF0F6; color: #141C26; }
+            QPushButton#navButton { color: #56525E; }
+            QPushButton#sidebarSettings { color: #56525E; }
+            QPushButton#sidebarSettings:hover { background: #F2EEF6; color: #16141A; }
             QPushButton#sidebarUpdate {
-                color: #475569; background: #F3F6FA; border: 1px solid #D5DEE8;
+                color: #56525E; background: #F6F4F8; border: 1px solid #DFDAE7;
             }
-            QPushButton#sidebarUpdate:hover { background: #E4F4EA; color: #167A40; border-color: #21834C; }
+            QPushButton#sidebarUpdate:hover { background: #FDECEF; color: #B91630; border-color: #D91E3B; }
             QPushButton#sidebarUpdate[has_update="true"] {
-                background: #E2F5EA; color: #146C38; border: 1px solid #1DB954; font-weight: 800;
+                background: #FDECEF; color: #B91630; border: 1px solid #D91E3B; font-weight: 800;
             }
             QPushButton#sidebarUpdate[has_update="true"]:hover {
-                background: #1DB954; color: #FFFFFF;
+                background: #D91E3B; color: #FFFFFF;
             }
             QFrame#updateWarningBanner {
-                background: #E8F7EE; border: 1px solid #21834C; border-radius: 14px;
+                background: #FDECEF; border: 1px solid #D91E3B; border-radius: 14px;
             }
-            QLabel#updateBannerTitle { color: #123522; font-weight: 700; }
-            QPushButton#updateBannerAction { background: #1DB954; color: #FFFFFF; }
-            QPushButton#updateBannerClose { color: #546275; }
-            QPushButton#updateBannerClose:hover { background: rgba(20, 28, 38, 14); color: #141C26; }
-            QWidget#trackRow:hover, QListWidget::item:hover { background: #EFF3F8; color: #141C26; }
-            QListWidget::item:selected { background: #E4F3EA; border: 1px solid #A8D8BA; }
+            QLabel#updateBannerTitle { color: #4A0D19; font-weight: 700; }
+            QPushButton#updateBannerAction { background: #D91E3B; color: #FFFFFF; }
+            QPushButton#updateBannerClose { color: #56525E; }
+            QPushButton#updateBannerClose:hover { background: rgba(22, 20, 26, 14); color: #16141A; }
+            QWidget#trackRow:hover, QListWidget::item:hover { background: #F2EEF6; color: #16141A; }
+            QListWidget::item:selected { background: #FDECEF; border: 1px solid #F2BCC6; }
 
-            QPushButton#playButton, QPushButton#accentButton { background: #1DB954; color: #FFFFFF; }
-            QPushButton#playButton:hover, QPushButton#accentButton:hover { background: #179443; }
-            QPushButton#bottomFavorite:hover, QPushButton#bottomDislike:hover { background: rgba(20, 28, 38, 14); }
+            QPushButton#playButton { background: #16141A; color: #FFFFFF; }
+            QPushButton#playButton:hover { background: #D91E3B; }
+            QPushButton#playButton:pressed { background: #B91630; }
+            QPushButton#accentButton { background: #D91E3B; color: #FFFFFF; }
+            QPushButton#accentButton:hover { background: #B91630; }
+            QPushButton#bottomFavorite:hover, QPushButton#bottomDislike:hover { background: rgba(22, 20, 26, 14); }
             QPushButton#bottomFavorite:checked { background: transparent; }
-            QPushButton#bottomFavorite:checked:hover { background: rgba(29, 185, 84, 22); }
-            QPushButton#bottomDislike:checked { background: #F7E6E6; }
+            QPushButton#bottomFavorite:checked:hover { background: rgba(217, 30, 59, 22); }
+            QPushButton#bottomDislike:checked { background: #FADEE4; }
 
             QPushButton#rowPlay, QPushButton#rowFavorite, QPushButton#rowRemove {
-                background: transparent; color: #263342; border: none; border-radius: 17px;
+                background: transparent; color: #56525E; border: none; border-radius: 17px;
             }
-            QPushButton#rowPlay[revealed="true"] { background: rgba(20, 28, 38, 12); }
-            QPushButton#rowPlay:hover { background: #1DB954; color: #FFFFFF; }
+            QPushButton#rowPlay[revealed="true"] { background: rgba(22, 20, 26, 12); }
+            QPushButton#rowPlay:hover { background: #D91E3B; color: #FFFFFF; }
             QPushButton#filterButton, QPushButton#themeButton {
-                background: #EFF3F7; color: #263342; border-color: #D5DEE8;
+                background: #F3F0F7; color: #16141A; border-color: #DCD6E5;
             }
-            QPushButton#rowFavorite:checked { color: #167A40; background: rgba(29, 185, 84, 20); }
+            QPushButton#rowFavorite:checked { color: #B91630; background: rgba(217, 30, 59, 20); }
             QPushButton#rowRemove { background: transparent; color: transparent; }
-            QPushButton#rowRemove[revealed="true"], QPushButton#rowRemove:focus { background: #E1E8F0; color: #243140; }
+            QPushButton#rowRemove[revealed="true"], QPushButton#rowRemove:focus { background: #EAE5F1; color: #16141A; }
             QFrame#likesHeroHeader {
-                background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 #E4F4EA, stop:1 #FFFFFF);
-                border: 1px solid #C2E5D0; border-radius: 16px;
+                background: qlineargradient(x1:0, y1:0, x2:1, y2:1, stop:0 #FCEEF1, stop:1 #FFFFFF);
+                border: 1px solid #F2C9D2; border-radius: 16px;
             }
-            QPushButton#transportButton { color: #4E5C6E; }
-            QPushButton#transportButton:hover, QPushButton#iconButton:hover { background: #EBF0F6; color: #167A40; }
-            QPushButton#transportButton:checked { background: #E1F3E8; color: #167A40; }
-            QPushButton#trackArtistLink { color: #5C697C; }
-            QPushButton#trackArtistLink:hover, QPushButton#textButton { color: #167A40; }
-            QPushButton#textButton:hover { background: #EBF0F6; }
+            QPushButton#transportButton { color: #56525E; }
+            QPushButton#transportButton:hover, QPushButton#iconButton:hover { background: #F2EEF6; color: #B91630; }
+            QPushButton#transportButton:checked { background: #FDECEF; color: #B91630; }
+            QPushButton#trackArtistLink { color: #56525E; }
+            QPushButton#trackArtistLink:hover, QPushButton#textButton { color: #B91630; }
+            QPushButton#textButton:hover { background: #F2EEF6; }
 
-            QLineEdit { background: #F3F6FA; color: #141C26; border-color: #D5DEE8; }
-            QLineEdit:focus { background: #FFFFFF; border-color: #21834C; }
-            QSlider::groove:horizontal, QSlider#seekSlider::groove:horizontal { background: #CFD8E3; }
-            QSlider::sub-page:horizontal, QSlider#seekSlider::sub-page:horizontal { background: #21834C; }
-            QSlider::handle:horizontal, QSlider#seekSlider::handle:horizontal { background: #21834C; }
+            QLineEdit { background: #F6F4F8; color: #16141A; border-color: #DCD6E5; }
+            QLineEdit:focus { background: #FFFFFF; border-color: #D91E3B; }
+            QSlider::groove:horizontal, QSlider#seekSlider::groove:horizontal { background: #DCD6E5; }
+            QSlider::sub-page:horizontal, QSlider#seekSlider::sub-page:horizontal { background: #D91E3B; }
+            QSlider::handle:horizontal, QSlider#seekSlider::handle:horizontal { background: #D91E3B; }
 
-            QTabBar::tab { background: transparent; color: #5C697C; }
-            QTabBar::tab:selected { background: transparent; color: #141C26; border-bottom-color: #21834C; }
-            QTabBar::tab:hover:!selected { background: #EFF3F8; color: #141C26; }
+            QTabBar::tab { background: transparent; color: #56525E; }
+            QTabBar::tab:selected { background: transparent; color: #16141A; border-bottom-color: #D91E3B; }
+            QTabBar::tab:hover:!selected { background: #F2EEF6; color: #16141A; }
 
-            QMenu#darkMenu, QMenu { background: #FFFFFF; color: #18202A; border-color: #D5DEE8; }
-            QMenu#darkMenu::item, QMenu::item { color: #18202A; }
-            QMenu#darkMenu::item:selected, QMenu::item:selected { background: #E2F3E8; color: #167A40; }
+            QMenu#darkMenu, QMenu { background: #FFFFFF; color: #16141A; border-color: #DCD6E5; }
+            QMenu#darkMenu::item, QMenu::item { color: #16141A; }
+            QMenu#darkMenu::item:selected, QMenu::item:selected { background: #FDECEF; color: #B91630; }
 
-            QFrame#radioCard { background: #FFFFFF; border-color: #D5DEE8; }
-            QLabel#radioTrackTitle { color: #141C26; }
-            QLabel#radioStatus { color: #5C697C; }
-            QDialog#settingsDialog { background: #F2F5F9; }
+            QFrame#radioCard { background: #FFFFFF; border-color: #DCD6E5; }
+            QLabel#radioTrackTitle { color: #16141A; }
+            QLabel#radioStatus { color: #56525E; }
+            QDialog#settingsDialog { background: #F6F4F8; }
 
-            QPushButton#bottomArtistLink, QPushButton#expandedArtist { color: #5C697C; }
-            QPushButton#bottomArtistLink:hover:enabled, QPushButton#expandedArtist:hover:enabled { color: #141C26; }
-            QPushButton#expandedArtist:hover:enabled { background: rgba(20, 28, 38, 12); }
-            QLabel#expandedTitle { color: #141C26; }
+            QPushButton#bottomArtistLink, QPushButton#expandedArtist { color: #56525E; }
+            QPushButton#bottomArtistLink:hover:enabled, QPushButton#expandedArtist:hover:enabled { color: #16141A; }
+            QPushButton#expandedArtist:hover:enabled { background: rgba(22, 20, 26, 12); }
+            QLabel#expandedTitle { color: #16141A; }
             QWidget#coverPage, QLabel#expandedCover { background: transparent; border: none; }
-            QFrame#sidebarDivider { background: #DFE6EE; }
-            QLabel#sidebarSectionTitle { color: #647285; }
-            QPushButton#sidebarAddButton { color: #546275; }
-            QPushButton#sidebarAddButton:hover { background: #EBF0F6; color: #141C26; }
+            QFrame#sidebarDivider { background: #E5E0EC; }
+            QLabel#sidebarSectionTitle { color: #7C7684; }
+            QPushButton#sidebarAddButton { color: #56525E; }
+            QPushButton#sidebarAddButton:hover { background: #F2EEF6; color: #16141A; }
             QLabel#sidebarMediaCover { background: transparent; border: none; }
-            QFrame#searchBox { background: #F2F5F9; border-color: #D6DFE9; }
-            QFrame#searchBox[focused="true"] { background: #FFFFFF; border-color: #21834C; }
-            QLineEdit#catalogSearch, QLineEdit#catalogSearch:hover, QLineEdit#catalogSearch:focus { color: #162230; }
-            QLabel#searchShortcut { background: #E6ECF3; color: #5E6C80; border-color: #D4DEE8; }
-            QPushButton#searchSubmit { background: #21834C; color: #FFFFFF; }
-            QPushButton#searchSubmit:hover { background: #29995A; }
-            QPushButton#searchSubmit:pressed { background: #196B3D; }
-            QPushButton#searchSubmit:disabled { background: #DCE6E0; color: #788C80; }
+            QFrame#searchBox { background: #F6F4F8; border-color: #DCD6E5; }
+            QFrame#searchBox[focused="true"] { background: #FFFFFF; border-color: #D91E3B; }
+            QLineEdit#catalogSearch, QLineEdit#catalogSearch:hover, QLineEdit#catalogSearch:focus { color: #16141A; }
+            QLabel#searchShortcut { background: #EEEAF4; color: #56525E; border-color: #DCD6E5; }
+            QPushButton#searchSubmit { background: #D91E3B; color: #FFFFFF; }
+            QPushButton#searchSubmit:hover { background: #B91630; }
+            QPushButton#searchSubmit:pressed { background: #961025; }
+            QPushButton#searchSubmit:disabled { background: #EAE4EC; color: #8D818E; }
         """
         if self.backdrop.has_wallpaper:
             dark_styles += r"""
-                QFrame#sidebar, QFrame#queuePanel { background: rgba(14, 18, 25, 205); border-color: rgba(255, 255, 255, 24); }
-                QFrame#centerPanel { background: rgba(18, 23, 31, 182); border-color: rgba(255, 255, 255, 22); }
-                QFrame#playerBar { background: rgba(18, 24, 33, 224); border-color: rgba(255, 255, 255, 28); }
-                QFrame#searchBox { background: rgba(24, 30, 40, 210); }
-                QFrame#likesAccountCard, QLabel#recentEmpty { background: rgba(24, 30, 40, 190); }
+                QFrame#sidebar, QFrame#queuePanel { background: rgba(20, 17, 24, 210); border-color: rgba(255, 255, 255, 24); }
+                QFrame#centerPanel { background: rgba(24, 20, 29, 188); border-color: rgba(255, 255, 255, 22); }
+                QFrame#playerBar { background: rgba(22, 19, 26, 228); border-color: rgba(255, 255, 255, 28); }
+                QFrame#searchBox { background: rgba(28, 24, 32, 212); }
+                QFrame#likesAccountCard, QLabel#recentEmpty { background: rgba(28, 24, 32, 194); }
                 QScrollArea#startCardsScroll, QScrollArea#startCardsScroll QWidget#qt_scrollarea_viewport,
                 QWidget#startCardsWidget, QListWidget { background: transparent; }
             """
             light_styles += r"""
-                QFrame#sidebar, QFrame#queuePanel { background: rgba(252, 254, 255, 222); border-color: rgba(210, 220, 232, 190); }
-                QFrame#centerPanel { background: rgba(252, 254, 255, 206); border-color: rgba(210, 220, 232, 180); }
-                QFrame#playerBar { background: rgba(252, 254, 255, 236); border-color: rgba(205, 216, 228, 210); }
-                QFrame#searchBox { background: rgba(244, 247, 251, 220); }
-                QFrame#likesAccountCard, QLabel#recentEmpty { background: rgba(246, 249, 252, 205); }
+                QFrame#sidebar, QFrame#queuePanel { background: rgba(252, 251, 253, 226); border-color: rgba(218, 212, 226, 195); }
+                QFrame#centerPanel { background: rgba(255, 255, 255, 210); border-color: rgba(218, 212, 226, 185); }
+                QFrame#playerBar { background: rgba(252, 251, 253, 238); border-color: rgba(214, 208, 224, 210); }
+                QFrame#searchBox { background: rgba(246, 244, 248, 222); }
+                QFrame#likesAccountCard, QLabel#recentEmpty { background: rgba(248, 246, 250, 208); }
                 QScrollArea#startCardsScroll, QScrollArea#startCardsScroll QWidget#qt_scrollarea_viewport,
                 QWidget#startCardsWidget, QListWidget { background: transparent; }
             """
@@ -12567,14 +12603,20 @@ class MusicPlayer(QMainWindow):
         refresh_native_title_bars(self.theme)
         if self.mini_player is not None:
             self.mini_player.apply_theme()
-        icon_color = "#D2DAE5" if self.theme == "dark" else "#526075"
+        icon_color = "#DCD7E3" if self.theme == "dark" else "#56525E"
+        active_accent = "#FF3048" if self.theme == "dark" else "#D91E3B"
         for button, name in ((self.previous_button, "previous"), (self.next_button, "next")):
             button.setIcon(control_icon(name, icon_color))
-        self.shuffle_button.setIcon(control_icon("shuffle", "#1DB954" if self.shuffle_enabled else icon_color))
-        self.repeat_button.setIcon(control_icon("repeat", "#1DB954" if self.repeat_mode != "off" else icon_color))
+        self.shuffle_button.setIcon(control_icon("shuffle", active_accent if self.shuffle_enabled else icon_color))
+        self.repeat_button.setIcon(control_icon("repeat", active_accent if self.repeat_mode != "off" else icon_color))
         if hasattr(self, "bottom_mini_button"):
             self.bottom_mini_button.setIcon(control_icon("mini", icon_color))
-        self.bottom_queue_button.setIcon(control_icon("queue", "#1DB954" if self.queue_open else icon_color))
+        self.bottom_queue_button.setIcon(control_icon("queue", active_accent if self.queue_open else icon_color))
+        if hasattr(self, "likes_shuffle_all_button"):
+            self.likes_shuffle_all_button.setIcon(control_icon("shuffle", "#FF5065" if self.theme == "dark" else "#D91E3B", 18))
+        if hasattr(self, "play_button"):
+            playing_now = bool(hasattr(self, "player") and self.player.playbackState() == QMediaPlayer.PlaybackState.PlayingState)
+            self.play_button.setIcon(control_icon("pause" if playing_now else "play", "#FFFFFF" if self.theme == "light" else "#100D14"))
         self.volume_icon.setPixmap(control_icon("volume", icon_color).pixmap(18, 18))
         self.search_icon.setPixmap(control_icon("search", icon_color).pixmap(20, 20))
         self.sidebar_settings_button.setIcon(control_icon("settings", icon_color))
@@ -12592,9 +12634,9 @@ class MusicPlayer(QMainWindow):
             if menu is None:
                 continue
             if self.theme == "dark":
-                menu.setStyleSheet("QMenu{background:#1A2029;color:#F4F7FA;border:1px solid #2E3846;border-radius:10px;padding:7px;} QMenu::item{padding:10px 22px 10px 14px;border-radius:7px;} QMenu::item:selected{background:#23372C;color:#66E099;}")
+                menu.setStyleSheet("QMenu{background:#26222A;color:#F5F3F8;border:1px solid #352F3D;border-radius:10px;padding:7px;} QMenu::item{padding:10px 22px 10px 14px;border-radius:7px;} QMenu::item:selected{background:#3D1C26;color:#FF6B7D;}")
             else:
-                menu.setStyleSheet("QMenu{background:#FFFFFF;color:#18202A;border:1px solid #D5DEE8;border-radius:10px;padding:7px;} QMenu::item{padding:10px 22px 10px 14px;border-radius:7px;} QMenu::item:selected{background:#E2F3E8;color:#167A40;}")
+                menu.setStyleSheet("QMenu{background:#FFFFFF;color:#16141A;border:1px solid #DCD6E5;border-radius:10px;padding:7px;} QMenu::item{padding:10px 22px 10px 14px;border-radius:7px;} QMenu::item:selected{background:#FDECEF;color:#B91630;}")
 
     # ---------------------------------------------------------
     # Все сигналы.
@@ -13046,35 +13088,35 @@ class MusicPlayer(QMainWindow):
 
         if self.theme == "light":
             dialog.setStyleSheet("""
-                QDialog#auroraUpdateDialog { background-color: #F5F7FA; color: #18202A; }
-                QDialog#auroraUpdateDialog QLabel { color: #18202A; background: transparent; font-size: 13.5px; }
-                QDialog#auroraUpdateDialog QLabel#updateDialogTitle { color: #111822; font-size: 19px; font-weight: 800; }
-                QDialog#auroraUpdateDialog QLabel#updateDialogDesc { color: #475569; }
+                QDialog#auroraUpdateDialog { background-color: #F6F4F8; color: #16141A; }
+                QDialog#auroraUpdateDialog QLabel { color: #16141A; background: transparent; font-size: 13.5px; }
+                QDialog#auroraUpdateDialog QLabel#updateDialogTitle { color: #16141A; font-size: 19px; font-weight: 800; }
+                QDialog#auroraUpdateDialog QLabel#updateDialogDesc { color: #56525E; }
                 QDialog#auroraUpdateDialog QPushButton {
-                    background: #E6ECF4; color: #18202A; border: 1px solid #CBD5E1;
+                    background: #EFEBF4; color: #16141A; border: 1px solid #DCD6E5;
                     border-radius: 10px; padding: 9px 14px; font-weight: 600;
                 }
-                QDialog#auroraUpdateDialog QPushButton:hover { background: #FFFFFF; border-color: #1DB954; color: #146C38; }
+                QDialog#auroraUpdateDialog QPushButton:hover { background: #FFFFFF; border-color: #D91E3B; color: #B91630; }
                 QDialog#auroraUpdateDialog QPushButton#accentButton {
-                    background: #1DB954; color: #FFFFFF; border: none; font-weight: 800;
+                    background: #D91E3B; color: #FFFFFF; border: none; font-weight: 800;
                 }
-                QDialog#auroraUpdateDialog QPushButton#accentButton:hover { background: #169C46; }
+                QDialog#auroraUpdateDialog QPushButton#accentButton:hover { background: #B91630; }
             """)
         else:
             dialog.setStyleSheet("""
-                QDialog#auroraUpdateDialog { background-color: #161B23; color: #F2F5F9; border: 1px solid #283241; }
-                QDialog#auroraUpdateDialog QLabel { color: #F2F5F9; background: transparent; font-size: 13.5px; }
+                QDialog#auroraUpdateDialog { background-color: #141118; color: #F2F0F5; border: 1px solid #2D2735; }
+                QDialog#auroraUpdateDialog QLabel { color: #F2F0F5; background: transparent; font-size: 13.5px; }
                 QDialog#auroraUpdateDialog QLabel#updateDialogTitle { color: #FFFFFF; font-size: 19px; font-weight: 800; }
-                QDialog#auroraUpdateDialog QLabel#updateDialogDesc { color: #A8B3C4; }
+                QDialog#auroraUpdateDialog QLabel#updateDialogDesc { color: #B2ACBA; }
                 QDialog#auroraUpdateDialog QPushButton {
-                    background: #212834; color: #F2F5F9; border: 1px solid #323D4E;
+                    background: #1C1820; color: #F2F0F5; border: 1px solid #352F3D;
                     border-radius: 10px; padding: 9px 14px; font-weight: 600;
                 }
-                QDialog#auroraUpdateDialog QPushButton:hover { background: #2A3444; border-color: #5CE092; color: #FFFFFF; }
+                QDialog#auroraUpdateDialog QPushButton:hover { background: #26222A; border-color: #FF4D63; color: #FFFFFF; }
                 QDialog#auroraUpdateDialog QPushButton#accentButton {
-                    background: #1DB954; color: #09140D; border: none; font-weight: 800;
+                    background: #FF3048; color: #FFFFFF; border: none; font-weight: 800;
                 }
-                QDialog#auroraUpdateDialog QPushButton#accentButton:hover { background: #2FE06D; color: #09140D; }
+                QDialog#auroraUpdateDialog QPushButton#accentButton:hover { background: #FF4D63; color: #FFFFFF; }
             """)
 
         dialog.exec()
@@ -13363,7 +13405,9 @@ class MusicPlayer(QMainWindow):
         if not self.shuffle_enabled:
             self._shuffle_history.clear()
         self.shuffle_button.setIcon(control_icon(
-            "shuffle", "#1DB954" if self.shuffle_enabled else ("#D2DAE5" if self.theme == "dark" else "#526075")))
+            "shuffle",
+            ("#FF3048" if self.theme == "dark" else "#D91E3B") if self.shuffle_enabled
+            else ("#DCD7E3" if self.theme == "dark" else "#56525E")))
         self.shuffle_button.setToolTip(
             "Перемешивание: вкл." if self.shuffle_enabled else "Перемешивание: выкл.")
         if self.current_track is not None:
@@ -13382,7 +13426,9 @@ class MusicPlayer(QMainWindow):
         labels = {"off": "Повтор: выкл.", "all": "Повтор всей очереди", "one": "Повтор одного трека"}
         self.repeat_button.setChecked(self.repeat_mode != "off")
         self.repeat_button.setIcon(control_icon(
-            "repeat", "#1DB954" if self.repeat_mode != "off" else ("#D2DAE5" if self.theme == "dark" else "#526075")))
+            "repeat",
+            ("#FF3048" if self.theme == "dark" else "#D91E3B") if self.repeat_mode != "off"
+            else ("#DCD7E3" if self.theme == "dark" else "#56525E")))
         self.repeat_button.setText("1" if self.repeat_mode == "one" else "")
         self.repeat_button.setToolTip(labels[self.repeat_mode])
 
@@ -13691,7 +13737,9 @@ class MusicPlayer(QMainWindow):
             "Скрыть очередь" if self.queue_open else "Открыть очередь"
         )
         self.bottom_queue_button.setIcon(control_icon(
-            "queue", "#1DB954" if self.queue_open else ("#D2DAE5" if self.theme == "dark" else "#526075")
+            "queue",
+            ("#FF3048" if self.theme == "dark" else "#D91E3B") if self.queue_open
+            else ("#DCD7E3" if self.theme == "dark" else "#56525E")
         ))
 
     def fade_to_page(self, page):
@@ -16156,7 +16204,7 @@ class MusicPlayer(QMainWindow):
         tracks = self.soundcloud_liked_tracks if source == "soundcloud" else self._youtube_likes_for_display()
         subtitle = f"{len(tracks)} любимых треков" if tracks else "Вся твоя любимая музыка"
         card = SpotifyPlaylistCard(
-            "Мои лайки", subtitle, "♥", "#1DB954", "#181818", self.home_tiles,
+            "Мои лайки", subtitle, "♥", "#FF3048", "#1C1820", self.home_tiles,
             action_icon="open", artwork_style="soundcloud-likes" if source == "soundcloud" else "likes",
             tile_mode=source != "soundcloud"
         )
@@ -16863,7 +16911,7 @@ class MusicPlayer(QMainWindow):
     @staticmethod
     def dominant_color(pixmap):
         if pixmap is None or pixmap.isNull():
-            return QColor("#1DB954")
+            return QColor("#FF3048")
         image = pixmap.scaled(16, 16, Qt.AspectRatioMode.IgnoreAspectRatio,
                               Qt.TransformationMode.SmoothTransformation).toImage()
         red = green = blue = count = 0
@@ -16875,14 +16923,14 @@ class MusicPlayer(QMainWindow):
                     green += pixel.green()
                     blue += pixel.blue()
                     count += 1
-        return QColor(red // count, green // count, blue // count) if count else QColor("#1DB954")
+        return QColor(red // count, green // count, blue // count) if count else QColor("#FF3048")
 
     def _apply_artist_header_color(self, pixmap):
         base = self.dominant_color(pixmap)
         if self.theme == "light":
-            soft = SpotifyPlaylistCard._blend(base, QColor("#FFFFFF"), 0.78)
-            mid = SpotifyPlaylistCard._blend(base, QColor("#F5F8FC"), 0.90)
-            border = SpotifyPlaylistCard._blend(base, QColor("#D5DEE8"), 0.65)
+            soft = SpotifyPlaylistCard._blend(base, QColor("#FCFBFD"), 0.78)
+            mid = SpotifyPlaylistCard._blend(base, QColor("#F6F4F8"), 0.90)
+            border = SpotifyPlaylistCard._blend(base, QColor("#DED9E6"), 0.65)
             self.artist_header.setStyleSheet(
                 "QFrame#artistHeader { background: qlineargradient("
                 "x1:0, y1:0, x2:1, y2:1, "
@@ -16891,12 +16939,12 @@ class MusicPlayer(QMainWindow):
             )
             return
         color = base.lighter(135)
-        mid = SpotifyPlaylistCard._blend(color, QColor("#18202B"), 0.55)
-        border = SpotifyPlaylistCard._blend(color, QColor("#2A3444"), 0.65)
+        mid = SpotifyPlaylistCard._blend(color, QColor("#1C1820"), 0.55)
+        border = SpotifyPlaylistCard._blend(color, QColor("#2D2735"), 0.65)
         self.artist_header.setStyleSheet(
             "QFrame#artistHeader { background: qlineargradient("
             "x1:0, y1:0, x2:1, y2:1, "
-            f"stop:0 {color.name()}, stop:0.55 {mid.name()}, stop:1 #161B23); "
+            f"stop:0 {color.name()}, stop:0.55 {mid.name()}, stop:1 #16131A); "
             f"border: 1px solid {border.name()}; border-radius: 16px; }}"
         )
 
@@ -16905,9 +16953,9 @@ class MusicPlayer(QMainWindow):
             return
         base = self.dominant_color(pixmap)
         if self.theme == "light":
-            soft = SpotifyPlaylistCard._blend(base, QColor("#FFFFFF"), 0.78)
-            mid = SpotifyPlaylistCard._blend(base, QColor("#F5F8FC"), 0.90)
-            border = SpotifyPlaylistCard._blend(base, QColor("#D5DEE8"), 0.65)
+            soft = SpotifyPlaylistCard._blend(base, QColor("#FCFBFD"), 0.78)
+            mid = SpotifyPlaylistCard._blend(base, QColor("#F6F4F8"), 0.90)
+            border = SpotifyPlaylistCard._blend(base, QColor("#DED9E6"), 0.65)
             self.playlist_header.setStyleSheet(
                 "QFrame#artistHeader { background: qlineargradient("
                 "x1:0, y1:0, x2:1, y2:1, "
@@ -16916,12 +16964,12 @@ class MusicPlayer(QMainWindow):
             )
             return
         color = base.lighter(135)
-        mid = SpotifyPlaylistCard._blend(color, QColor("#18202B"), 0.55)
-        border = SpotifyPlaylistCard._blend(color, QColor("#2A3444"), 0.65)
+        mid = SpotifyPlaylistCard._blend(color, QColor("#1C1820"), 0.55)
+        border = SpotifyPlaylistCard._blend(color, QColor("#2D2735"), 0.65)
         self.playlist_header.setStyleSheet(
             "QFrame#artistHeader { background: qlineargradient("
             "x1:0, y1:0, x2:1, y2:1, "
-            f"stop:0 {color.name()}, stop:0.55 {mid.name()}, stop:1 #161B23); "
+            f"stop:0 {color.name()}, stop:0.55 {mid.name()}, stop:1 #16131A); "
             f"border: 1px solid {border.name()}; border-radius: 16px; }}"
         )
 
@@ -17668,18 +17716,18 @@ class MusicPlayer(QMainWindow):
         dialog.setMinimumWidth(600)
         auth_palette = dialog.palette()
         if self.theme == "light":
-            auth_palette.setColor(QPalette.ColorRole.Window, QColor("#F5F5F7"))
-            auth_palette.setColor(QPalette.ColorRole.WindowText, QColor("#222222"))
+            auth_palette.setColor(QPalette.ColorRole.Window, QColor("#F6F4F8"))
+            auth_palette.setColor(QPalette.ColorRole.WindowText, QColor("#16141A"))
             auth_palette.setColor(QPalette.ColorRole.Base, QColor("#FFFFFF"))
-            auth_palette.setColor(QPalette.ColorRole.Text, QColor("#222222"))
-            auth_palette.setColor(QPalette.ColorRole.Button, QColor("#EEEEF2"))
-            auth_palette.setColor(QPalette.ColorRole.ButtonText, QColor("#222222"))
+            auth_palette.setColor(QPalette.ColorRole.Text, QColor("#16141A"))
+            auth_palette.setColor(QPalette.ColorRole.Button, QColor("#EFEBF4"))
+            auth_palette.setColor(QPalette.ColorRole.ButtonText, QColor("#16141A"))
         else:
-            auth_palette.setColor(QPalette.ColorRole.Window, QColor("#181818"))
-            auth_palette.setColor(QPalette.ColorRole.WindowText, QColor("#F5F5F5"))
-            auth_palette.setColor(QPalette.ColorRole.Base, QColor("#242424"))
-            auth_palette.setColor(QPalette.ColorRole.Text, QColor("#F5F5F5"))
-            auth_palette.setColor(QPalette.ColorRole.Button, QColor("#282828"))
+            auth_palette.setColor(QPalette.ColorRole.Window, QColor("#18141D"))
+            auth_palette.setColor(QPalette.ColorRole.WindowText, QColor("#F2F0F5"))
+            auth_palette.setColor(QPalette.ColorRole.Base, QColor("#221D28"))
+            auth_palette.setColor(QPalette.ColorRole.Text, QColor("#F2F0F5"))
+            auth_palette.setColor(QPalette.ColorRole.Button, QColor("#26222A"))
             auth_palette.setColor(QPalette.ColorRole.ButtonText, QColor("#FFFFFF"))
         dialog.setPalette(auth_palette)
 
@@ -17920,61 +17968,61 @@ class MusicPlayer(QMainWindow):
         # палитру главного окна, а явно задаём фон и контраст всем его контролам.
         if self.theme == "light":
             dialog.setStyleSheet("""
-                QDialog#youtubeAuthDialog { background-color: #F5F5F7; color: #222222; }
-                QDialog#youtubeAuthDialog QWidget { color: #222222; }
-                QDialog#youtubeAuthDialog QLabel { color: #222222; background: transparent; }
-                QDialog#youtubeAuthDialog QLabel#settingsTitle { color: #202027; font-size: 22pt; font-weight: 800; }
-                QDialog#youtubeAuthDialog QLabel#settingsHint { color: #626270; }
+                QDialog#youtubeAuthDialog { background-color: #F6F4F8; color: #16141A; }
+                QDialog#youtubeAuthDialog QWidget { color: #16141A; }
+                QDialog#youtubeAuthDialog QLabel { color: #16141A; background: transparent; }
+                QDialog#youtubeAuthDialog QLabel#settingsTitle { color: #16141A; font-size: 22pt; font-weight: 800; }
+                QDialog#youtubeAuthDialog QLabel#settingsHint { color: #56525E; }
                 QDialog#youtubeAuthDialog QLineEdit, QDialog#youtubeAuthDialog QComboBox {
-                    background: #FFFFFF; color: #222222; border: 1px solid #D2D2DA;
+                    background: #FFFFFF; color: #16141A; border: 1px solid #DCD6E5;
                     border-radius: 9px; padding: 8px 10px; min-height: 20px;
-                    selection-background-color: #1DB954; selection-color: #101010;
+                    selection-background-color: #D91E3B; selection-color: #FFFFFF;
                 }
                 QDialog#youtubeAuthDialog QComboBox QAbstractItemView {
-                    background: #FFFFFF; color: #222222; selection-background-color: #E1F4E7;
-                    selection-color: #16883D; border: 1px solid #D2D2DA;
+                    background: #FFFFFF; color: #16141A; selection-background-color: #FDECEF;
+                    selection-color: #B91630; border: 1px solid #DCD6E5;
                 }
                 QDialog#youtubeAuthDialog QPushButton {
-                    background: #E8E8EE; color: #24242B; border: 1px solid #D5D5DE;
+                    background: #EFEBF4; color: #16141A; border: 1px solid #DCD6E5;
                     border-radius: 9px; padding: 9px 14px;
                 }
-                QDialog#youtubeAuthDialog QPushButton:hover { background: #FFFFFF; border-color: #1DB954; }
+                QDialog#youtubeAuthDialog QPushButton:hover { background: #FFFFFF; border-color: #D91E3B; }
                 QDialog#youtubeAuthDialog QPushButton#accentButton {
-                    background: #1DB954; color: #101010; border: none; font-weight: 800;
+                    background: #D91E3B; color: #FFFFFF; border: none; font-weight: 800;
                 }
-                QDialog#youtubeAuthDialog QPushButton#accentButton:hover { background: #16883D; color: #FFFFFF; }
-                QDialog#youtubeAuthDialog QMessageBox { background: #F5F5F7; color: #222222; }
-                QDialog#youtubeAuthDialog QMessageBox QLabel { color: #222222; min-width: 280px; }
-                QDialog#youtubeAuthDialog QMessageBox QPushButton { background: #E8E8EE; color: #222222; }
+                QDialog#youtubeAuthDialog QPushButton#accentButton:hover { background: #B91630; color: #FFFFFF; }
+                QDialog#youtubeAuthDialog QMessageBox { background: #F6F4F8; color: #16141A; }
+                QDialog#youtubeAuthDialog QMessageBox QLabel { color: #16141A; min-width: 280px; }
+                QDialog#youtubeAuthDialog QMessageBox QPushButton { background: #EFEBF4; color: #16141A; }
             """)
         else:
             dialog.setStyleSheet("""
-                QDialog#youtubeAuthDialog { background-color: #181818; color: #F5F5F5; }
-                QDialog#youtubeAuthDialog QWidget { color: #F5F5F5; }
-                QDialog#youtubeAuthDialog QLabel { color: #F5F5F5; background: transparent; }
+                QDialog#youtubeAuthDialog { background-color: #18141D; color: #F2F0F5; }
+                QDialog#youtubeAuthDialog QWidget { color: #F2F0F5; }
+                QDialog#youtubeAuthDialog QLabel { color: #F2F0F5; background: transparent; }
                 QDialog#youtubeAuthDialog QLabel#settingsTitle { color: #FFFFFF; font-size: 22pt; font-weight: 800; }
-                QDialog#youtubeAuthDialog QLabel#settingsHint { color: #B3B3B3; }
+                QDialog#youtubeAuthDialog QLabel#settingsHint { color: #B2ACBA; }
                 QDialog#youtubeAuthDialog QLineEdit, QDialog#youtubeAuthDialog QComboBox {
-                    background: #242424; color: #FFFFFF; border: 1px solid #3A3A3A;
+                    background: #221D28; color: #FFFFFF; border: 1px solid #352F3D;
                     border-radius: 9px; padding: 8px 10px; min-height: 20px;
-                    selection-background-color: #1DB954; selection-color: #101010;
+                    selection-background-color: #FF3048; selection-color: #FFFFFF;
                 }
                 QDialog#youtubeAuthDialog QComboBox QAbstractItemView {
-                    background: #242424; color: #FFFFFF; selection-background-color: #1DB954;
-                    selection-color: #101010; border: 1px solid #3A3A3A;
+                    background: #26222A; color: #FFFFFF; selection-background-color: #3D1C26;
+                    selection-color: #FF6B7D; border: 1px solid #352F3D;
                 }
                 QDialog#youtubeAuthDialog QPushButton {
-                    background: #282828; color: #F5F5F5; border: 1px solid #3A3A3A;
+                    background: #26222A; color: #F2F0F5; border: 1px solid #352F3D;
                     border-radius: 9px; padding: 9px 14px;
                 }
-                QDialog#youtubeAuthDialog QPushButton:hover { background: #333333; border-color: #1DB954; }
+                QDialog#youtubeAuthDialog QPushButton:hover { background: #2F2A36; border-color: #FF4D63; }
                 QDialog#youtubeAuthDialog QPushButton#accentButton {
-                    background: #1DB954; color: #101010; border: none; font-weight: 800;
+                    background: #FF3048; color: #FFFFFF; border: none; font-weight: 800;
                 }
-                QDialog#youtubeAuthDialog QPushButton#accentButton:hover { background: #1ED760; }
-                QDialog#youtubeAuthDialog QMessageBox { background: #181818; color: #FFFFFF; }
+                QDialog#youtubeAuthDialog QPushButton#accentButton:hover { background: #FF4D63; }
+                QDialog#youtubeAuthDialog QMessageBox { background: #18141D; color: #FFFFFF; }
                 QDialog#youtubeAuthDialog QMessageBox QLabel { color: #FFFFFF; min-width: 280px; }
-                QDialog#youtubeAuthDialog QMessageBox QPushButton { background: #282828; color: #FFFFFF; }
+                QDialog#youtubeAuthDialog QMessageBox QPushButton { background: #26222A; color: #FFFFFF; }
             """)
         dialog.exec()
 
@@ -18263,7 +18311,8 @@ class MusicPlayer(QMainWindow):
                     button.setChecked(liked)
                     button.setIcon(control_icon(
                         "heart" if liked else "heart-outline",
-                        "#1DB954" if liked else "#B3B3B3", 24
+                        ("#FF3048" if self.theme == "dark" else "#D91E3B") if liked
+                        else ("#B2ACBA" if self.theme == "dark" else "#7C7684"), 24
                     ))
                     button.setIconSize(QSize(22, 22))
                     button.setEnabled(not pending)
@@ -18297,7 +18346,11 @@ class MusicPlayer(QMainWindow):
             was_blocked = button.blockSignals(True)
             try:
                 button.setChecked(liked)
-                button.setIcon(control_icon("heart" if liked else "heart-outline", "#1DB954" if liked else "#B3B3B3", 22))
+                button.setIcon(control_icon(
+                    "heart" if liked else "heart-outline",
+                    ("#FF3048" if self.theme == "dark" else "#D91E3B") if liked
+                    else ("#B2ACBA" if self.theme == "dark" else "#7C7684"), 22
+                ))
                 button.setEnabled(not pending)
             finally:
                 button.blockSignals(was_blocked)
@@ -18416,9 +18469,11 @@ class MusicPlayer(QMainWindow):
         self.bottom_favorite_button.blockSignals(True)
         self.bottom_favorite_button.setEnabled(available and not rating_pending)
         self.bottom_favorite_button.setChecked(favorite)
+        active_accent = "#FF3048" if self.theme == "dark" else "#D91E3B"
+        muted_icon = "#B2ACBA" if self.theme == "dark" else "#7C7684"
         self.bottom_favorite_button.setIcon(control_icon(
             "heart" if favorite else "heart-outline",
-            "#1DB954" if favorite else "#B3B3B3", 22
+            active_accent if favorite else muted_icon, 22
         ))
         self.bottom_favorite_button.setToolTip(
             ("Снять лайк в YouTube Music" if favorite else "Поставить настоящий лайк в YouTube Music")
@@ -18430,7 +18485,7 @@ class MusicPlayer(QMainWindow):
         self.bottom_dislike_button.setChecked(disliked)
         self.bottom_dislike_button.setIcon(control_icon(
             "thumb-down" if disliked else "thumb-down-outline",
-            "#1DB954" if disliked else "#B3B3B3", 22
+            active_accent if disliked else muted_icon, 22
         ))
         self.bottom_dislike_button.setToolTip(
             "Этот трек скрыт из будущих миксов" if disliked
@@ -18533,7 +18588,7 @@ class MusicPlayer(QMainWindow):
             self.bottom_artist.setText("")
             self.bottom_artist.setToolTip("")
             self.show_cover("")
-            self.play_button.setIcon(control_icon("play", "#FFFFFF"))
+            self.play_button.setIcon(control_icon("play", "#FFFFFF" if self.theme == "light" else "#100D14"))
             self.update_bottom_track_actions()
 
     def toggle_favorite(self, track, button=None):
@@ -18559,8 +18614,11 @@ class MusicPlayer(QMainWindow):
         self.save_favorites()
         if button is not None:
             button.setChecked(is_saved)
-            button.setIcon(control_icon("heart" if is_saved else "heart-outline",
-                                        "#1DB954" if is_saved else "#B3B3B3", 24))
+            button.setIcon(control_icon(
+                "heart" if is_saved else "heart-outline",
+                ("#FF3048" if self.theme == "dark" else "#D91E3B") if is_saved
+                else ("#B2ACBA" if self.theme == "dark" else "#7C7684"), 24
+            ))
             button.setIconSize(QSize(22, 22))
             button.setToolTip("Убрать из лайков" if is_saved else "Добавить в лайки")
         if self.current_source == "likes":
@@ -19105,9 +19163,9 @@ class MusicPlayer(QMainWindow):
         if self.theme == "dark":
             menu.setStyleSheet(
                 "QMenu {"
-                "  background-color: #161C24;"
-                "  color: #F2F6FA;"
-                "  border: 1px solid #2A3544;"
+                "  background-color: #26222A;"
+                "  color: #F5F3F8;"
+                "  border: 1px solid #352F3D;"
                 "  border-radius: 12px;"
                 "  padding: 6px;"
                 "}"
@@ -19119,11 +19177,11 @@ class MusicPlayer(QMainWindow):
                 "  font-size: 13px;"
                 "}"
                 "QMenu::item:selected {"
-                "  background-color: #1E3428;"
-                "  color: #66E099;"
+                "  background-color: #3D1C26;"
+                "  color: #FF6B7D;"
                 "}"
                 "QMenu::item:disabled {"
-                "  color: #556274;"
+                "  color: #676073;"
                 "  background: transparent;"
                 "}"
                 "QMenu::icon {"
@@ -19132,7 +19190,7 @@ class MusicPlayer(QMainWindow):
                 "}"
                 "QMenu::separator {"
                 "  height: 1px;"
-                "  background: #25303E;"
+                "  background: #352F3D;"
                 "  margin: 5px 10px;"
                 "}"
             )
@@ -19140,8 +19198,8 @@ class MusicPlayer(QMainWindow):
             menu.setStyleSheet(
                 "QMenu {"
                 "  background-color: #FFFFFF;"
-                "  color: #18202A;"
-                "  border: 1px solid #D5DEE8;"
+                "  color: #16141A;"
+                "  border: 1px solid #DCD6E5;"
                 "  border-radius: 12px;"
                 "  padding: 6px;"
                 "}"
@@ -19153,11 +19211,11 @@ class MusicPlayer(QMainWindow):
                 "  font-size: 13px;"
                 "}"
                 "QMenu::item:selected {"
-                "  background-color: #E2F3E8;"
-                "  color: #167A40;"
+                "  background-color: #FDECEF;"
+                "  color: #B91630;"
                 "}"
                 "QMenu::item:disabled {"
-                "  color: #9AA6B8;"
+                "  color: #9A93A5;"
                 "  background: transparent;"
                 "}"
                 "QMenu::icon {"
@@ -19166,7 +19224,7 @@ class MusicPlayer(QMainWindow):
                 "}"
                 "QMenu::separator {"
                 "  height: 1px;"
-                "  background: #E2E8F0;"
+                "  background: #E5E0EC;"
                 "  margin: 5px 10px;"
                 "}"
             )
@@ -20870,7 +20928,8 @@ class MusicPlayer(QMainWindow):
             return
         playing = state == QMediaPlayer.PlaybackState.PlayingState
         self.play_button.setIcon(control_icon(
-            "pause" if playing else "play", "#FFFFFF"
+            "pause" if playing else "play",
+            "#FFFFFF" if self.theme == "light" else "#100D14"
         ))
         if hasattr(self, "player_bar"):
             self.player_bar.sync_visualizer_state()
@@ -21146,7 +21205,7 @@ class MusicPlayer(QMainWindow):
             player.stop()
             output.setVolume(0.0)
         self.audio_outputs[self.active_slot].setVolume(self.volume)
-        self.play_button.setIcon(control_icon("play", "#FFFFFF"))
+        self.play_button.setIcon(control_icon("play", "#FFFFFF" if self.theme == "light" else "#100D14"))
         self._last_progress_position = 0
         self.set_status("Воспроизведение остановлено.")
         self.save_playback_checkpoint()

@@ -37,38 +37,49 @@ HTML_PAGE = r"""<!DOCTYPE html>
   <link rel="icon" type="image/png" href="/api/app-icon.png" />
   <style>
     :root {
-      --bg-window: #07070b;
-      --bg-sidebar: #050508;
-      --bg-panel: rgba(255, 255, 255, 0.032);
-      --bg-card: #12121a;
-      --bg-card-hover: #1b1b27;
-      --bg-input: #14141d;
-      --bg-bottom: #0c0c12;
-      --bg-popup: rgba(20, 20, 29, 0.97);
-      --border-subtle: rgba(255, 255, 255, 0.07);
-      --border-popup: rgba(255, 255, 255, 0.13);
-      --text-main: #f8fafc;
-      --text-sub: #a1a1aa;
-      --text-muted: #71717a;
-      --accent: #7c3aed;
-      --accent-hover: #8b5cf6;
-      --accent-glow: rgba(124, 58, 237, 0.28);
+      --bg-window: #0C0A0E;
+      --bg-sidebar: #141118;
+      --bg-panel: rgba(255, 255, 255, 0.04);
+      --bg-card: #1C1820;
+      --bg-card-hover: #26222A;
+      --bg-input: #1C1820;
+      --bg-bottom: #141118;
+      --bg-popup: rgba(24, 20, 29, 0.97);
+      --border-subtle: rgba(255, 255, 255, 0.08);
+      --border-popup: rgba(255, 255, 255, 0.14);
+      --text-main: #F2F0F5;
+      --text-sub: #B2ACBA;
+      --text-muted: #827C8C;
+      --accent: #FF3048;
+      --accent-hover: #FF4D63;
+      --accent-soft: #FF6B7D;
+      --accent-glow: rgba(255, 48, 72, 0.28);
+      --play-bg: #FFFFFF;
+      --play-fg: #100D14;
+      --play-hover: #EAE6F0;
     }
 
     body.light-theme {
-      --bg-window: #f4f5f8;
-      --bg-sidebar: #eceef4;
-      --bg-panel: rgba(255, 255, 255, 0.78);
-      --bg-card: #ffffff;
-      --bg-card-hover: #f1f5f9;
-      --bg-input: #ffffff;
-      --bg-bottom: rgba(255, 255, 255, 0.95);
+      --bg-window: #F6F4F8;
+      --bg-sidebar: #FCFBFD;
+      --bg-panel: rgba(255, 255, 255, 0.88);
+      --bg-card: #FFFFFF;
+      --bg-card-hover: #F2EEF6;
+      --bg-input: #FFFFFF;
+      --bg-bottom: #FCFBFD;
       --bg-popup: rgba(255, 255, 255, 0.98);
-      --border-subtle: rgba(15, 23, 42, 0.08);
-      --border-popup: rgba(15, 23, 42, 0.12);
-      --text-main: #0f172a;
-      --text-sub: #475569;
-      --text-muted: #64748b;
+      --border-subtle: rgba(22, 20, 26, 0.09);
+      --border-popup: rgba(22, 20, 26, 0.13);
+      --text-main: #16141A;
+      --text-sub: #56525E;
+      --text-muted: #7C7684;
+      --accent: #D91E3B;
+      --accent-hover: #B91630;
+      --accent-soft: #B91630;
+      --accent-glow: rgba(217, 30, 59, 0.22);
+      --play-bg: #16141A;
+      --play-fg: #FFFFFF;
+      --play-hover: #D91E3B;
     }
 
     * {
@@ -80,7 +91,10 @@ HTML_PAGE = r"""<!DOCTYPE html>
     }
 
     body {
-      background: var(--bg-window);
+      background:
+        radial-gradient(640px 420px at 78% 12%, rgba(255, 48, 72, 0.11), transparent 70%),
+        radial-gradient(520px 360px at 26% 82%, rgba(168, 28, 74, 0.08), transparent 72%),
+        var(--bg-window);
       color: var(--text-main);
       height: 100vh;
       width: 100vw;
@@ -88,6 +102,12 @@ HTML_PAGE = r"""<!DOCTYPE html>
       display: flex;
       flex-direction: column;
       transition: background 0.25s ease, color 0.25s ease;
+    }
+
+    body.light-theme {
+      background:
+        radial-gradient(640px 420px at 78% 12%, rgba(217, 30, 59, 0.07), transparent 70%),
+        var(--bg-window);
     }
 
     /* Main Layout */
@@ -130,13 +150,13 @@ HTML_PAGE = r"""<!DOCTYPE html>
       width: 30px;
       height: 30px;
       border-radius: 8px;
-      background: #000;
+      background: #0C0A0E;
       display: flex;
       align-items: center;
       justify-content: center;
       overflow: hidden;
-      box-shadow: 0 4px 14px rgba(184, 20, 26, 0.45);
-      border: 1px solid rgba(220, 38, 38, 0.35);
+      box-shadow: 0 4px 14px rgba(255, 48, 72, 0.35);
+      border: 1px solid rgba(255, 77, 99, 0.42);
     }
 
     .brand-dot img {
@@ -164,13 +184,13 @@ HTML_PAGE = r"""<!DOCTYPE html>
     }
 
     .nav-btn:hover {
-      background: rgba(124, 58, 237, 0.08);
+      background: rgba(255, 48, 72, 0.08);
       color: var(--text-main);
     }
 
     .nav-btn.active {
-      background: rgba(124, 58, 237, 0.15);
-      border-color: rgba(139, 92, 246, 0.28);
+      background: rgba(255, 48, 72, 0.16);
+      border-color: rgba(255, 77, 99, 0.34);
       color: var(--text-main);
     }
 
@@ -182,7 +202,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
       bottom: 9px;
       width: 3.5px;
       border-radius: 4px;
-      background: #8b5cf6;
+      background: var(--accent);
     }
 
     .sidebar-section-label {
@@ -204,18 +224,30 @@ HTML_PAGE = r"""<!DOCTYPE html>
       border-top: 1px solid var(--border-subtle);
     }
 
+    .sidebar-update-btn {
+      background: rgba(255, 48, 72, 0.14);
+      border-color: rgba(255, 77, 99, 0.45);
+      color: #FF8F9D;
+    }
+
+    body.light-theme .sidebar-update-btn {
+      background: #FDECEF;
+      border-color: rgba(217, 30, 59, 0.42);
+      color: #B91630;
+    }
+
     .hint-badge {
       padding: 10px 12px;
       border-radius: 12px;
-      background: rgba(124, 58, 237, 0.12);
-      border: 1px solid rgba(139, 92, 246, 0.25);
+      background: rgba(255, 48, 72, 0.10);
+      border: 1px solid rgba(255, 77, 99, 0.24);
       font-size: 12px;
       line-height: 1.45;
       color: var(--text-main);
     }
 
     .hint-badge strong {
-      color: #a78bfa;
+      color: var(--accent-soft);
     }
 
     /* Main Content Stack */
@@ -241,12 +273,18 @@ HTML_PAGE = r"""<!DOCTYPE html>
       max-width: 440px;
       background: var(--bg-input);
       border: 1px solid var(--border-subtle);
-      border-radius: 13px;
+      border-radius: 20px;
       padding: 10px 16px;
       display: flex;
       align-items: center;
       gap: 10px;
       color: var(--text-main);
+      transition: border-color 0.16s ease, background 0.16s ease;
+    }
+
+    .search-box:focus-within {
+      border-color: var(--accent);
+      background: var(--bg-card-hover);
     }
 
     .search-box input {
@@ -277,8 +315,80 @@ HTML_PAGE = r"""<!DOCTYPE html>
     }
 
     .pill-btn:hover {
-      border-color: #8b5cf6;
+      border-color: var(--accent-hover);
       background: var(--bg-card-hover);
+    }
+
+    .top-update-pill {
+      background: rgba(255, 48, 72, 0.16);
+      border-color: rgba(255, 77, 99, 0.52);
+      color: #FF8F9D;
+    }
+
+    body.light-theme .top-update-pill {
+      background: #FDECEF;
+      border-color: rgba(217, 30, 59, 0.48);
+      color: #B91630;
+    }
+
+    .update-warning-banner {
+      margin: 0 28px 12px;
+      padding: 12px 16px;
+      border-radius: 14px;
+      background: linear-gradient(90deg, rgba(255, 48, 72, 0.20), rgba(58, 22, 36, 0.24), rgba(24, 20, 29, 0.96));
+      border: 1px solid rgba(255, 77, 99, 0.52);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    body.light-theme .update-warning-banner {
+      background: linear-gradient(90deg, rgba(217, 30, 59, 0.12), rgba(253, 236, 239, 0.96));
+      border-color: rgba(217, 30, 59, 0.42);
+    }
+
+    .update-banner-icon {
+      width: 28px;
+      height: 28px;
+      border-radius: 14px;
+      background: rgba(255, 48, 72, 0.24);
+      border: 1px solid rgba(255, 77, 99, 0.65);
+      color: #FF8F9D;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    body.light-theme .update-banner-icon {
+      color: #B91630;
+      background: rgba(217, 30, 59, 0.12);
+    }
+
+    .update-banner-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .update-banner-sub {
+      font-size: 11.5px;
+      color: var(--text-sub);
+      margin-top: 2px;
+    }
+
+    .update-install-btn {
+      background: var(--accent);
+      color: #FFFFFF;
+      border: none;
+      font-weight: 700;
+    }
+
+    .update-install-btn:hover {
+      background: var(--accent-hover);
+      color: #FFFFFF;
     }
 
     .content-scroll {
@@ -290,12 +400,17 @@ HTML_PAGE = r"""<!DOCTYPE html>
     .hero-banner {
       border-radius: 20px;
       padding: 24px 26px;
-      background: linear-gradient(135deg, rgba(124, 58, 237, 0.28), rgba(236, 72, 153, 0.14), rgba(18, 18, 26, 0.85));
+      background: linear-gradient(135deg, rgba(255, 48, 72, 0.24), rgba(142, 25, 56, 0.16), rgba(28, 24, 32, 0.92));
       border: 1px solid rgba(255, 255, 255, 0.09);
       display: flex;
       align-items: center;
       justify-content: space-between;
       margin-bottom: 24px;
+    }
+
+    body.light-theme .hero-banner {
+      background: linear-gradient(135deg, rgba(217, 30, 59, 0.14), rgba(253, 236, 239, 0.85), #FFFFFF);
+      border-color: rgba(217, 30, 59, 0.18);
     }
 
     .hero-banner h1 {
@@ -307,6 +422,17 @@ HTML_PAGE = r"""<!DOCTYPE html>
     .hero-banner p {
       font-size: 13.5px;
       color: var(--text-sub);
+    }
+
+    .hero-cta-btn {
+      background: var(--accent);
+      color: #FFFFFF;
+      border: none;
+      padding: 11px 18px;
+    }
+
+    .hero-cta-btn:hover {
+      background: var(--accent-hover);
     }
 
     .section-title {
@@ -338,7 +464,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
     .playlist-card:hover {
       transform: translateY(-4px);
       background: var(--bg-card-hover);
-      border-color: rgba(139, 92, 246, 0.35);
+      border-color: rgba(255, 77, 99, 0.42);
       box-shadow: 0 12px 26px rgba(0, 0, 0, 0.32);
     }
 
@@ -365,13 +491,13 @@ HTML_PAGE = r"""<!DOCTYPE html>
       width: 38px;
       height: 38px;
       border-radius: 50%;
-      background: #7c3aed;
-      color: #fff;
+      background: #FFFFFF;
+      color: #100D14;
       display: flex;
       align-items: center;
       justify-content: center;
       font-size: 14px;
-      box-shadow: 0 6px 16px rgba(124, 58, 237, 0.5);
+      box-shadow: 0 6px 16px rgba(0, 0, 0, 0.42);
       opacity: 0;
       transform: translateY(6px);
       transition: all 0.2s ease;
@@ -380,6 +506,11 @@ HTML_PAGE = r"""<!DOCTYPE html>
     .playlist-card:hover .card-play-fab {
       opacity: 1;
       transform: translateY(0);
+    }
+
+    .playlist-card:hover .card-play-fab:hover {
+      background: var(--accent);
+      color: #FFFFFF;
     }
 
     .card-name {
@@ -422,8 +553,8 @@ HTML_PAGE = r"""<!DOCTYPE html>
     }
 
     .track-row.playing {
-      background: rgba(124, 58, 237, 0.14);
-      border-color: rgba(139, 92, 246, 0.36);
+      background: rgba(255, 48, 72, 0.14);
+      border-color: rgba(255, 77, 99, 0.38);
     }
 
     .track-num {
@@ -433,8 +564,9 @@ HTML_PAGE = r"""<!DOCTYPE html>
       font-weight: 600;
     }
 
-    .track-row.playing .track-num {
-      color: #a78bfa;
+    .track-row.playing .track-num,
+    .track-row.playing .track-title {
+      color: var(--accent-soft);
     }
 
     .track-thumb {
@@ -488,7 +620,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
     }
 
     .like-btn.liked {
-      color: #ec4899;
+      color: var(--accent);
     }
 
     .like-btn:hover {
@@ -585,7 +717,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
 
     .bottom-cover:hover {
       transform: scale(1.06);
-      box-shadow: 0 8px 22px rgba(124, 58, 237, 0.45);
+      box-shadow: 0 8px 22px var(--accent-glow);
     }
 
     .bottom-cover-zoom-badge {
@@ -626,7 +758,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
     }
 
     .bottom-artist:hover {
-      color: #a78bfa;
+      color: var(--accent-soft);
       text-decoration: underline;
     }
 
@@ -663,7 +795,11 @@ HTML_PAGE = r"""<!DOCTYPE html>
 
     .icon-btn:hover {
       color: var(--text-main);
-      background: rgba(255, 255, 255, 0.06);
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    body.light-theme .icon-btn:hover {
+      background: rgba(22, 20, 26, 0.08);
     }
 
     .play-main-btn {
@@ -671,20 +807,24 @@ HTML_PAGE = r"""<!DOCTYPE html>
       height: 42px;
       border-radius: 21px;
       border: none;
-      background: #7c3aed;
-      color: #fff;
+      background: var(--play-bg);
+      color: var(--play-fg);
       font-size: 16px;
       cursor: pointer;
       display: flex;
       align-items: center;
       justify-content: center;
-      box-shadow: 0 6px 18px rgba(124, 58, 237, 0.45);
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.36);
       transition: transform 0.15s ease, background 0.15s ease;
     }
 
     .play-main-btn:hover {
-      background: #8b5cf6;
+      background: var(--play-hover);
       transform: scale(1.06);
+    }
+
+    body.light-theme .play-main-btn:hover {
+      color: #FFFFFF;
     }
 
     .progress-row {
@@ -702,14 +842,14 @@ HTML_PAGE = r"""<!DOCTYPE html>
       appearance: none;
       height: 5px;
       border-radius: 999px;
-      background: rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.16);
       outline: none;
       cursor: pointer;
       flex: 1;
     }
 
     body.light-theme input[type="range"] {
-      background: rgba(15, 23, 42, 0.15);
+      background: rgba(22, 20, 26, 0.15);
     }
 
     input[type="range"]::-webkit-slider-thumb {
@@ -717,7 +857,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
       width: 13px;
       height: 13px;
       border-radius: 50%;
-      background: #8b5cf6;
+      background: var(--accent);
       box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
       cursor: pointer;
     }
@@ -746,7 +886,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
         <span>Главная</span>
       </button>
       <button class="nav-btn" onclick="switchTab('likes', this)">
-        <span>💜</span>
+        <span>♥</span>
         <span>Любимые треки</span>
       </button>
       <button class="nav-btn" onclick="switchTab('playlists', this)">
@@ -769,7 +909,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
       </button>
 
       <div class="sidebar-footer">
-        <button class="nav-btn" id="sidebarUpdateBtn" onclick="triggerUpdateAction()" style="background:rgba(29, 185, 84, 0.14);border-color:rgba(74, 222, 128, 0.45);color:#eafff2;">
+        <button class="nav-btn sidebar-update-btn" id="sidebarUpdateBtn" onclick="triggerUpdateAction()">
           <span>⬇</span>
           <span id="sidebarUpdateText">Обновить до v0.3.0</span>
         </button>
@@ -787,7 +927,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
           <input type="text" id="searchInput" placeholder="Поиск треков, артистов, альбомов..." oninput="renderTracks()" />
         </div>
         <div class="topbar-actions">
-          <button class="pill-btn" id="topUpdateBtn" onclick="triggerUpdateAction()" style="background:rgba(29,185,84,0.18);border-color:rgba(74,222,128,0.55);color:#86efac;">⬇ Доступна v0.3.0</button>
+          <button class="pill-btn top-update-pill" id="topUpdateBtn" onclick="triggerUpdateAction()">⬇ Доступна v0.3.0</button>
           <button class="pill-btn" onclick="simulateNewUpdate()" title="Проверить обновления на GitHub">↻ Проверить v</button>
           <button class="pill-btn" onclick="toggleCoverPopup()">🖼️ Окно обложки</button>
           <button class="pill-btn" onclick="toggleTheme()" id="themeBtn">🌙 Тёмная тема</button>
@@ -795,18 +935,18 @@ HTML_PAGE = r"""<!DOCTYPE html>
       </header>
 
       <!-- Warning Banner when a newer GitHub version is available -->
-      <div id="updateWarningBanner" style="margin:0 28px 12px;padding:12px 16px;border-radius:14px;background:linear-gradient(90deg, rgba(29,185,84,0.20), rgba(245,158,11,0.16), rgba(18,22,31,0.95));border:1px solid rgba(74,222,128,0.52);display:flex;align-items:center;justify-content:space-between;gap:12px;">
+      <div id="updateWarningBanner" class="update-warning-banner">
         <div style="display:flex;align-items:center;gap:12px;min-width:0;">
-          <div style="width:28px;height:28px;border-radius:14px;background:rgba(29,185,84,0.24);border:1px solid rgba(74,222,128,0.65);color:#86efac;font-weight:800;display:flex;align-items:center;justify-content:center;flex-shrink:0;">!</div>
+          <div class="update-banner-icon">!</div>
           <div style="min-width:0;">
-            <div id="bannerTitle" style="font-size:13px;font-weight:700;color:#f8fafc;">Доступна новая версия v0.3.0 на GitHub (у вас v0.2.0)</div>
-            <div id="bannerSub" style="font-size:11.5px;color:#cbd5e1;margin-top:2px;">Готов свежий AuroraMusicPlayer.exe в GitHub Releases — нажмите «Скачать и обновить» для автоматической установки.</div>
+            <div id="bannerTitle" class="update-banner-title">Доступна новая версия v0.3.0 на GitHub (у вас v0.2.0)</div>
+            <div id="bannerSub" class="update-banner-sub">Готов свежий AuroraMusicPlayer.exe в GitHub Releases — нажмите «Скачать и обновить» для автоматической установки.</div>
           </div>
         </div>
         <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
-          <button class="pill-btn" id="installNowBtn" onclick="triggerUpdateAction()" style="background:#1db954;color:#04130a;border:none;font-weight:700;">Скачать и обновить</button>
+          <button class="pill-btn update-install-btn" id="installNowBtn" onclick="triggerUpdateAction()">Скачать и обновить</button>
           <a href="https://github.com/worstlife123/my-music-player/releases" target="_blank" rel="noopener" class="pill-btn" style="text-decoration:none;display:inline-flex;align-items:center;">GitHub EXE ↗</a>
-          <button class="pill-btn" onclick="dismissUpdateBanner()" style="padding:7px 10px;color:#94a3b8;" title="Скрыть напоминание">✕</button>
+          <button class="pill-btn" onclick="dismissUpdateBanner()" style="padding:7px 10px;color:var(--text-muted);" title="Скрыть напоминание">✕</button>
         </div>
       </div>
 
@@ -816,7 +956,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
             <h1 id="pageHeading">Главная</h1>
             <p id="pageSubheading">Нажмите на миниатюру обложки на нижней панели плеера для плавного открытия окна</p>
           </div>
-          <button class="pill-btn" onclick="toggleCoverPopup()" style="background:#7c3aed;color:#fff;border:none;padding:11px 18px;">
+          <button class="pill-btn hero-cta-btn" onclick="toggleCoverPopup()">
             Показать обложку ↗
           </button>
         </div>
@@ -881,8 +1021,8 @@ HTML_PAGE = r"""<!DOCTYPE html>
         album: "Ночной драйв",
         duration: "03:42",
         initials: "MC",
-        gradient: "linear-gradient(135deg, #7c3aed, #ec4899)",
-        glow: "rgba(124, 58, 237, 0.42)",
+        gradient: "linear-gradient(135deg, #FF3048, #8E1938)",
+        glow: "rgba(255, 48, 72, 0.42)",
         liked: true
       },
       {
@@ -892,8 +1032,8 @@ HTML_PAGE = r"""<!DOCTYPE html>
         album: "Lo-Fi Focus",
         duration: "02:58",
         initials: "VH",
-        gradient: "linear-gradient(135deg, #0ea5e9, #6366f1)",
-        glow: "rgba(14, 165, 233, 0.40)",
+        gradient: "linear-gradient(135deg, #5C213B, #261B2E)",
+        glow: "rgba(185, 22, 48, 0.40)",
         liked: true
       },
       {
@@ -903,7 +1043,7 @@ HTML_PAGE = r"""<!DOCTYPE html>
         album: "Synthwave 2084",
         duration: "04:15",
         initials: "CR",
-        gradient: "linear-gradient(135deg, #f43f5e, #fb923c)",
+        gradient: "linear-gradient(135deg, #F43F5E, #9F1239)",
         glow: "rgba(244, 63, 94, 0.40)",
         liked: false
       },
@@ -914,8 +1054,8 @@ HTML_PAGE = r"""<!DOCTYPE html>
         album: "Ночной драйв",
         duration: "03:19",
         initials: "NS",
-        gradient: "linear-gradient(135deg, #10b981, #059669)",
-        glow: "rgba(16, 185, 129, 0.38)",
+        gradient: "linear-gradient(135deg, #3B224C, #B91630)",
+        glow: "rgba(217, 30, 59, 0.38)",
         liked: true
       },
       {
@@ -925,8 +1065,8 @@ HTML_PAGE = r"""<!DOCTYPE html>
         album: "Synthwave 2084",
         duration: "05:04",
         initials: "DS",
-        gradient: "linear-gradient(135deg, #8b5cf6, #3b82f6)",
-        glow: "rgba(139, 92, 246, 0.42)",
+        gradient: "linear-gradient(135deg, #7C1D3A, #26222A)",
+        glow: "rgba(255, 48, 72, 0.38)",
         liked: false
       }
     ];
